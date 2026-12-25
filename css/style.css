@@ -213,3 +213,115 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
   #mini { width: 100px; height: 100px; } .actions .primary { padding: 11px 22px; font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .lane { animation: none; } .toast { animation-duration: 3s; } }
+
+/* ========================= ARCADE RACING STYLES ========================= */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
+  font: 700 12px var(--ui); letter-spacing: 0.5px; text-transform: uppercase;
+}
+.status-badge.connected {
+  background: rgba(70, 226, 155, 0.18); color: var(--go); border: 1px solid rgba(70, 226, 155, 0.4);
+}
+.status-badge.fallback {
+  background: rgba(76, 201, 255, 0.14); color: var(--nitro); border: 1px solid rgba(76, 201, 255, 0.3);
+}
+
+/* Mode Selection */
+.mode-select-wrap { margin: 16px 0 18px; max-width: 580px; }
+.mode-select-label { font: 800 11px var(--ui); letter-spacing: 1.5px; color: var(--sun); margin-bottom: 8px; }
+.mode-select-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mode-btn {
+  background: rgba(14, 17, 36, 0.75); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 8px; text-align: left; transition: all 0.15s ease; color: #fff; cursor: pointer;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.mode-btn:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); border-color: rgba(255, 255, 255, 0.25); }
+.mode-btn.on {
+  background: linear-gradient(135deg, rgba(255, 106, 43, 0.25), rgba(255, 200, 61, 0.15));
+  border-color: var(--flare); box-shadow: 0 0 16px rgba(255, 106, 43, 0.3);
+}
+.mode-tag { font: 800 10px var(--ui); letter-spacing: 0.8px; color: var(--sun); }
+.mode-btn b { font: 700 13px var(--ui); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-btn small { font-size: 11px; color: var(--dim); white-space: nowrap; }
+
+/* Race Status Bar HUD */
+#raceModeHUD {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 24px; padding: 8px 24px; z-index: 6;
+  border-radius: 16px; border: 1px solid rgba(76, 201, 255, 0.35);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(76, 201, 255, 0.2);
+}
+.race-hud-col { display: flex; flex-direction: column; }
+.race-hud-col.center { align-items: center; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0 20px; }
+.race-mode-tag, .race-lap-tag, .race-ckpt-tag { font: 800 10px var(--ui); letter-spacing: 1px; color: var(--sun); }
+.race-rank-wrap { display: flex; align-items: baseline; gap: 4px; }
+#hudRankNum { font: 900 32px/1 var(--display); color: #fff; text-shadow: 0 0 12px rgba(255, 200, 61, 0.6); }
+#hudRankTotal { font: 700 14px var(--ui); color: var(--dim); }
+.race-timer-clock { font: 800 22px var(--display); letter-spacing: -0.5px; color: #fff; font-variant-numeric: tabular-nums; }
+.race-ckpt-dist { font: 800 18px var(--ui); color: var(--nitro); }
+
+/* Countdown Banner */
+.countdown-banner {
+  position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
+  font: 900 110px/1 var(--display); z-index: 35; pointer-events: none;
+  text-shadow: 0 0 35px rgba(0,0,0,0.8), 0 0 60px var(--flare);
+  animation: countdownPulse 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) infinite;
+}
+@keyframes countdownPulse { 0% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } 20% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 80% { transform: translate(-50%, -50%) scale(0.96); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
+.countdown-num.c3 { color: #ff4d5e; }
+.countdown-num.c2 { color: #ffc83d; }
+.countdown-num.c1 { color: #4cc9ff; }
+.countdown-num.cgo { color: #46e29b; text-shadow: 0 0 70px #46e29b; }
+
+/* Modals */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 8, 18, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.modal-card {
+  position: relative; width: min(92vw, 460px); padding: 32px 30px; border-radius: 20px;
+  background: linear-gradient(160deg, rgba(22, 26, 52, 0.95), rgba(10, 12, 26, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+  text-align: center;
+}
+.modal-card h2 { font: 900 36px var(--display); letter-spacing: -0.03em; margin: 0 0 12px; }
+.res-win { color: var(--sun); text-shadow: 0 0 24px rgba(255, 200, 61, 0.6); }
+.res-finish { color: #fff; }
+.res-pos-row { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 8px 0 20px; }
+#resPos { font: 900 64px/1 var(--display); color: #fff; text-shadow: 0 0 30px rgba(255, 106, 43, 0.5); }
+#resTotal { font: 700 24px var(--ui); color: var(--dim); }
+.res-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0 24px; }
+.res-stat-item {
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+}
+.res-stat-item small { display: block; font: 800 11px var(--ui); letter-spacing: 1px; color: var(--dim); margin-bottom: 4px; }
+.res-stat-item b { font: 800 22px var(--ui); color: #fff; }
+.coin-reward { color: var(--sun) !important; }
+.res-actions { display: flex; justify-content: center; gap: 10px; }
+
+/* Calibration Card */
+.calib-card { text-align: left; }
+.calib-card h2 { font-size: 22px; text-align: center; }
+.calib-card .status-badge { display: table; margin: 0 auto 16px; }
+.calib-cam-wrap {
+  position: relative; width: 100%; aspect-ratio: 4/3; max-height: 220px;
+  border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--line); margin-bottom: 14px;
+}
+.calib-cam-wrap video, .calib-cam-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.calib-cam-wrap video { transform: scaleX(-1); }
+.steer-meter-wrap { margin: 14px 0 16px; }
+.steer-needle-track { position: relative; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: visible; }
+.steer-center-mark { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--sun); }
+.steer-needle {
+  position: absolute; top: -5px; bottom: -5px; left: 50%; width: 6px; border-radius: 3px;
+  background: var(--flare); transform: translateX(-50%); transition: left 0.06s linear;
+  box-shadow: 0 0 10px var(--flare);
+}
+.steer-meter-labels { display: flex; justify-content: space-between; font: 800 10px var(--ui); color: var(--dim); margin-top: 6px; }
+.calib-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+
+/* Multi-tier Nitro Glow */
+#nitroFill.boost { background: linear-gradient(90deg, #ff9a2a, #ffc83d) !important; }
+#nitroFill.perfect { background: linear-gradient(90deg, #19b8ff, #7fc8ff) !important; box-shadow: 0 0 14px #4cc9ff; }
+#nitroFill.shockwave { background: linear-gradient(90deg, #c238ff, #19e5ff) !important; box-shadow: 0 0 20px #19e5ff; }
+

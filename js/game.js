@@ -894,9 +894,25 @@ function driveEffects(dt, input) {
     if (!onRoad(car.x, car.z) && sp > 8 && !car.airborne) {
       [-1, 1].forEach(function (s) { const p = rearPoint(1.2, s * wide); emit(p.x, 0.3, p.z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 1.0, 2.2, 0.8, cDust, 0.4, 0, 0); });
     }
-    if (boost.t > 0) {
-      [-1, 1].forEach(function (s) { const p = rearPoint(2.3, s * (bike ? 0.2 : 0.4)); const f = Math.sin(car.heading), g = Math.cos(car.heading);
-        if (Math.random() < 0.6) emit(p.x, 0.45 + car.y, p.z, -f * 5, 0.2, -g * 5, 0.5, -1.4, 0.22, Math.random() < 0.5 ? cFlameB : cFlameO, 0.8, 1, 0); });
+    const hasNitro = boost.t > 0 || (window.GDRacing && GDRacing.nitro.stage !== 'none');
+    if (hasNitro) {
+      const isShock = window.GDRacing && GDRacing.nitro.stage === 'shockwave';
+      const isPerf = window.GDRacing && GDRacing.nitro.stage === 'perfect';
+      [-1, 1].forEach(function (s) {
+        const p = rearPoint(2.3, s * (bike ? 0.2 : 0.4));
+        const f = Math.sin(car.heading), g = Math.cos(car.heading);
+        if (Math.random() < 0.75) {
+          const flameCol = isShock ? (Math.random() < 0.5 ? C(0xc238ff) : C(0x19e5ff)) :
+                           (isPerf ? C(0x4cc9ff) : (Math.random() < 0.5 ? cFlameB : cFlameO));
+          emit(p.x, 0.45 + car.y, p.z, -f * (isShock ? 8 : 5), 0.25, -g * (isShock ? 8 : 5), isShock ? 0.8 : 0.5, -1.4, 0.25, flameCol, 0.9, 1, 0);
+        }
+      });
+    }
+    if (window.GDRacing && GDRacing.drift.isDrifting && !car.airborne) {
+      [-1, 1].forEach(function (s) {
+        const p = rearPoint(1.3, s * wide);
+        emit(p.x, 0.35, p.z, (Math.random() - 0.5) * 3, 1.2 + Math.random(), (Math.random() - 0.5) * 3, 1.3, 3.2, 0.85, cSmoke, 0.5, 0, 0);
+      });
     }
   }
 }
@@ -1057,12 +1073,37 @@ function collideTraffic() {
 /* ================================================================== physics */
 function stepCar(dt, input) {
   if (boost.cooldown > 0) boost.cooldown = Math.max(0, boost.cooldown - dt);
-  const S = SETTINGS, boosting = boost.t > 0, maxV = S.maxSpeed * (boosting ? 1.5 : 1);
-  if (input.gas > 0) { const room = 1 - clamp(car.speed / maxV, 0, 1); car.speed += S.acceleration * (boosting ? 2.65 : 1) * input.gas * room * dt; }
-  if (input.brake > 0) { if (car.speed > 0.5) car.speed -= S.brakePower * input.brake * dt; else car.speed -= 12 * input.brake * dt; }
-  if (input.gas <= 0 && input.brake <= 0) { const drag = 5 * dt; if (Math.abs(car.speed) <= drag) car.speed = 0; else car.speed -= Math.sign(car.speed) * drag; }
-  if (boosting) { boost.t -= dt; car.speed = Math.max(car.speed, Math.min(maxV * 0.9, car.speed + 22 * dt)); }
-  else if (car.speed > S.maxSpeed) car.speed = Math.max(S.maxSpeed, car.speed - 12 * dt);
+  
+  if (window.GDRacing) {
+    GDRacing.updateNitro(dt);
+    GDRacing.updateDrift(car, input, keys, dt, SETTINGS);
+  }
+
+  const S = SETTINGS;
+  const nitroActive = window.GDRacing && GDRacing.nitro.stage !== 'none';
+  const nitroMult = nitroActive ? GDRacing.nitro.tierMultiplier : 1.0;
+  const boosting = boost.t > 0 || nitroActive;
+  const maxV = S.maxSpeed * (boosting ? (1.18 * nitroMult) : 1);
+
+  if (input.gas > 0) {
+    const room = 1 - clamp(car.speed / maxV, 0, 1);
+    car.speed += S.acceleration * (boosting ? (2.1 * nitroMult) : 1) * input.gas * room * dt;
+  }
+  if (input.brake > 0) {
+    if (car.speed > 0.5) car.speed -= S.brakePower * input.brake * dt;
+    else car.speed -= 12 * input.brake * dt;
+  }
+  if (input.gas <= 0 && input.brake <= 0) {
+    const drag = 5 * dt;
+    if (Math.abs(car.speed) <= drag) car.speed = 0;
+    else car.speed -= Math.sign(car.speed) * drag;
+  }
+  if (boosting) {
+    if (boost.t > 0) boost.t -= dt;
+    car.speed = Math.max(car.speed, Math.min(maxV * 0.95, car.speed + 22 * nitroMult * dt));
+  } else if (car.speed > S.maxSpeed) {
+    car.speed = Math.max(S.maxSpeed, car.speed - 12 * dt);
+  }
   car.speed = clamp(car.speed, -10, maxV);
   car.steer += (input.steer - car.steer) * Math.min(1, dt * 10);
   const grip = car.airborne ? 0.2 : Math.min(1, Math.abs(car.speed) / 6) / (1 + Math.abs(car.speed) / (0.83 * S.maxSpeed));
@@ -1073,8 +1114,6 @@ function stepCar(dt, input) {
     const gy = groundHeightAt(car.x, car.z);
     if (car.y <= gy) { car.y = gy; landed(); }
   } else {
-    // Not airborne: stick to whatever is directly underfoot (road, or a building roof
-    // we drove/landed onto). If that surface drops away (walked off a roof edge), fall.
     const gy = groundHeightAt(car.x, car.z);
     if (car.y > gy + 0.05) { car.airborne = true; car.air = 0; car.trickSpin = 0; }
     else car.y = gy;
@@ -1712,7 +1751,29 @@ window.addEventListener('pagehide', flushPrefs);
 /* =================================================================== input */
 function readInput(now) {
   updateGesture(now);
-  let steer = gesture.on ? gesture.steer : 0, gas = gesture.on ? gesture.gas : 0, brake = gesture.on ? gesture.brake : 0;
+  let steer = gesture.on ? gesture.steer : 0;
+  let gas = gesture.on ? gesture.gas : 0;
+  let brake = gesture.on ? gesture.brake : 0;
+
+  // Desktop WebSocket controller integration
+  if (window.GDRacing && GDRacing.ws.connected && (now - GDRacing.ws.lastMessageTime < 600)) {
+    const rawSteer = GDRacing.ws.data.steer - (GDRacing.ws.calibration.center || 0);
+    const dz = GDRacing.ws.calibration.deadzone || 0.08;
+    let s = 0;
+    if (Math.abs(rawSteer) > dz) {
+      s = Math.sign(rawSteer) * ((Math.abs(rawSteer) - dz) / (1 - dz)) * (GDRacing.ws.calibration.sensitivity || 1);
+    }
+    steer = clamp(s, -1, 1);
+    if (GDRacing.ws.data.gas) gas = 1;
+    if (GDRacing.ws.data.brake) brake = 1;
+  }
+
+  // Live calibration needle update
+  const needle = $('steerNeedle');
+  if (needle) {
+    needle.style.left = clamp(50 + steer * 46, 4, 96) + '%';
+  }
+
   const kl = keys.KeyA || keys.ArrowLeft, kr = keys.KeyD || keys.ArrowRight;
   if (kl || kr) steer = (kr ? 1 : 0) - (kl ? 1 : 0);
   if (keys.KeyW || keys.ArrowUp) gas = 1;
@@ -1735,9 +1796,18 @@ function updateHUD(input) {
   hudText('gear', car.speed < -0.5 ? 'R' : (sp < 0.5 ? 'N' : String(gear + 1)));
   const lo = gear ? GEAR_TOP[gear - 1] : 0, hi = GEAR_TOP[gear], rpmPct = Math.round(clamp((sp - lo) / (hi - lo), 0, 1) * 100);
   if (hudLast.rpm !== rpmPct) { hudLast.rpm = rpmPct; HUD.rpmBar.style.width = rpmPct + '%'; }
-  const npct = Math.round(clamp(boost.t / 2.4, 0, 1) * 100);
-  if (hudLast.nitro !== npct) { hudLast.nitro = npct; HUD.nitroFill.style.transform = 'scaleX(' + (npct / 100) + ')'; }
-  hudOn('pGas', input.gas > 0); hudOn('pBrake', input.brake > 0); hudOn('pBoost', boost.t > 0);
+
+  // Multi-tier Nitro Meter
+  const n = window.GDRacing ? GDRacing.nitro : { meter: clamp(boost.t / 2.4, 0, 1) * 100, stage: boost.t > 0 ? 'boost' : 'none' };
+  const npct = Math.round(n.meter);
+  if (hudLast.nitro !== npct) {
+    hudLast.nitro = npct;
+    HUD.nitroFill.style.transform = 'scaleX(' + (npct / 100) + ')';
+    HUD.nitroFill.className = n.stage !== 'none' ? n.stage : '';
+  }
+
+  const isBoosting = boost.t > 0 || (window.GDRacing && GDRacing.nitro.stage !== 'none');
+  hudOn('pGas', input.gas > 0); hudOn('pBrake', input.brake > 0); hudOn('pBoost', isBoosting);
   const wdeg = Math.round(car.steer * 85 / 2) * 2;
   if (hudLast.wheel !== wdeg) { hudLast.wheel = wdeg; HUD.wheel.style.transform = 'rotate(' + wdeg + 'deg)'; }
   hudText('top', Math.round(stats.top * 3.6)); hudText('jumps', stats.jumps); hudText('dist', (Math.floor(stats.dist / 100) / 10).toFixed(1));
@@ -2018,7 +2088,15 @@ window.addEventListener('keydown', function (e) {
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].indexOf(e.code) >= 0) e.preventDefault();
   if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && state.playing && !state.garage && !state.paused) {
-    if (boost.cooldown <= 0) {
+    if (window.GDRacing) {
+      const ok = GDRacing.triggerNitro();
+      if (ok) {
+        boost.cooldown = 0.25;
+        if (GDRacing.nitro.stage === 'shockwave') {
+          shake = 0.85;
+        }
+      }
+    } else if (boost.cooldown <= 0) {
       boost.t = Math.max(boost.t, 2.0);
       boost.cooldown = 0.35;
       car.speed = Math.min(Math.max(car.speed, 10), SETTINGS.maxSpeed * 1.28);
@@ -2119,6 +2197,26 @@ function frame(now) {
     handleImpact(impact, gdt);
     updateChunks(false); updateCoins(dt); updatePads(dt); driveEffects(gdt, input);
     placeCamera(false, gdt); updateAudio(input);
+    if (window.GDRacing) {
+      GDRacing.updateRaceLoop(gdt, car, function (reward, isWin) {
+        addCoins(reward, isWin ? 'Victory Reward' : 'Finish Reward');
+      });
+      if (GDRacing.raceState === 'racing' || GDRacing.raceState === 'countdown') {
+        const tr = GDRacing.activeTrack;
+        const curPt = tr && tr.checkpoints[GDRacing.currentCheckpointIdx];
+        if (curPt) {
+          const dCkpt = Math.hypot(curPt.x - car.x, curPt.z - car.z);
+          const elDist = $('hudCkptDist');
+          if (elDist) elDist.textContent = Math.round(dCkpt) + 'm';
+        }
+        const elPos = $('hudRankNum');
+        if (elPos) elPos.textContent = GDRacing.playerPosition;
+        const elTimer = $('hudRaceTimer');
+        if (elTimer) elTimer.textContent = GDRacing.formatTime(GDRacing.raceTime);
+        const elLap = $('hudLapCur');
+        if (elLap) elLap.textContent = 'LAP ' + Math.min(GDRacing.lapsTotal, GDRacing.currentLap);
+      }
+    }
     hudAccum += dt * 1000;
     if (!Q.hudIntervalMs || hudAccum >= Q.hudIntervalMs) { updateHUD(input); hudAccum = 0; }
     if (!Q.minimapIntervalMs || now - lastMinimap >= Q.minimapIntervalMs) { drawMinimap(dt); lastMinimap = now; }
@@ -2139,7 +2237,7 @@ function frame(now) {
   skyDome.position.copy(camera.position); hills.position.set(camera.position.x, 0, camera.position.z);
   const o = cur.obj;
   if (!state.photo) {
-    o.position.set(car.x, car.y, car.z); o.rotation.y = car.heading;
+    o.position.set(car.x, car.y, car.z); o.rotation.y = car.heading + (car.driftAngle || 0);
     const targetPitch = car.airborne ? clamp(-car.vy * 0.03, -0.35, 0.35) : 0;
     pitchVisual += (targetPitch - pitchVisual) * Math.min(1, dt * 10); o.rotation.x = pitchVisual;
     const acc = (car.speed - prevSpeed) / Math.max(dt, 0.001); prevSpeed = car.speed;
@@ -2158,7 +2256,72 @@ function beginGame() {
   camera.fov = 66; camera.updateProjectionMatrix(); setViewShift(0, 0);
   sizeMinimap(); resetCar(); lastT = performance.now(); renderDirty = true; requestWakeLock();
   setMuted(audio.muted);
+
+  if (window.GDRacing) {
+    const selMode = window._selectedRaceMode || 'circuit';
+    GDRacing.startMode(selMode, scene, car);
+  }
 }
+
+// --- Arcade Racing UI bindings ---
+let selectedMode = 'circuit';
+window._selectedRaceMode = selectedMode;
+const modeBtns = document.querySelectorAll('#modeSelectRow .mode-btn');
+modeBtns.forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    modeBtns.forEach(function (b) { b.classList.remove('on'); });
+    btn.classList.add('on');
+    selectedMode = btn.dataset.mode || 'circuit';
+    window._selectedRaceMode = selectedMode;
+    const nameEl = $('hudModeName');
+    if (nameEl) nameEl.textContent = btn.querySelector('b').textContent.toUpperCase();
+  });
+});
+
+function openCalibration() {
+  $('calibModal').style.display = 'flex';
+  if (window.GDRacing) GDRacing.updateControllerUI();
+}
+function closeCalibration() {
+  $('calibModal').style.display = 'none';
+}
+if ($('btnOpenCalib')) $('btnOpenCalib').addEventListener('click', openCalibration);
+if ($('btnCalibFromSettings')) $('btnCalibFromSettings').addEventListener('click', openCalibration);
+if ($('btnCloseCalib')) $('btnCloseCalib').addEventListener('click', closeCalibration);
+if ($('btnCalibCenter')) $('btnCalibCenter').addEventListener('click', function () {
+  if (window.GDRacing && GDRacing.ws.data) {
+    GDRacing.ws.calibration.center = GDRacing.ws.data.steer || 0;
+    toast('Neutral center calibrated');
+  }
+});
+if ($('calibDeadzone')) $('calibDeadzone').addEventListener('input', function (e) {
+  const v = +e.target.value;
+  $('calibDeadzoneVal').textContent = v + '%';
+  if (window.GDRacing) GDRacing.ws.calibration.deadzone = v / 100;
+});
+if ($('calibSens')) $('calibSens').addEventListener('input', function (e) {
+  const v = +e.target.value;
+  $('calibSensVal').textContent = v + '%';
+  if (window.GDRacing) GDRacing.ws.calibration.sensitivity = v / 100;
+});
+
+if ($('btnRaceRetry')) $('btnRaceRetry').addEventListener('click', function () {
+  $('raceResultsModal').style.display = 'none';
+  if (window.GDRacing) {
+    GDRacing.startMode(window._selectedRaceMode || 'circuit', scene, car);
+  }
+});
+if ($('btnRaceGarage')) $('btnRaceGarage').addEventListener('click', function () {
+  $('raceResultsModal').style.display = 'none';
+  openGarage(true);
+});
+if ($('btnRaceMenu')) $('btnRaceMenu').addEventListener('click', function () {
+  $('raceResultsModal').style.display = 'none';
+  $('hud').style.display = 'none';
+  $('menu').style.display = 'flex';
+  state.playing = false;
+  if (window.GDRacing) GDRacing.startMode('free', scene, car);
+});
 $('btnKey').addEventListener('click', function () { initAudio(); $('bottomLeft').style.display = 'none'; beginGame(); });
 $('btnCam').addEventListener('click', async function () {
   initAudio();

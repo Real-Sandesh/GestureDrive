@@ -23,6 +23,23 @@
 
 <!-- =============================== HUD =============================== -->
 <div id="hud">
+  <!-- Arcade Race Status Bar -->
+  <div id="raceModeHUD" class="glass" style="display:none;">
+    <div class="race-hud-col left">
+      <div class="race-mode-tag" id="hudModeName">DOWNTOWN GP</div>
+      <div class="race-rank-wrap"><span id="hudRankNum">1</span><small id="hudRankTotal">/ 6</small></div>
+    </div>
+    <div class="race-hud-col center">
+      <div class="race-lap-tag"><span id="hudLapCur">LAP 1</span> / <span id="hudLapTotal">2</span></div>
+      <div class="race-timer-clock" id="hudRaceTimer">00:00.00</div>
+    </div>
+    <div class="race-hud-col right">
+      <div class="race-ckpt-tag">NEXT GATE</div>
+      <div class="race-ckpt-dist" id="hudCkptDist">140m</div>
+    </div>
+  </div>
+  <div id="raceCountdownBanner" class="countdown-banner" style="display:none;">3</div>
+
   <div id="topLeft" class="glass">
     <div class="wallet"><svg class="ic"><use href="#i-coin"/></svg><span id="coins">0</span><em id="coinGain"></em></div>
     <div class="miniStats"><span><b id="dist">0.0</b> km</span><span>Top <b id="top">0</b></span><span>Jumps <b id="jumps">0</b></span></div>
@@ -70,17 +87,31 @@
   <header class="menuTop">
     <div class="logoMark"><svg viewBox="0 0 48 48"><use href="#i-wheel"/></svg></div>
     <div class="grow"></div>
+    <div id="menuControllerBadge" class="status-badge fallback" title="Controller Status">Using Browser MediaPipe</div>
     <div class="walletPill" id="menuWallet"><svg class="ic"><use href="#i-coin"/></svg><span>0</span></div>
   </header>
 
   <main class="hero">
     <h1 class="title">Gesture<br>Drive</h1>
     <div class="lane"></div>
-    <p class="tagline">Steer with your hands. Chase coins across an endless city, then spend them on supercars and superbikes.</p>
+    <p class="tagline">High-speed arcade racing powered by computer-vision hand gestures and keyboard controls.</p>
+    
+    <!-- Mode Selection -->
+    <div class="mode-select-wrap">
+      <div class="mode-select-label">SELECT RACE MODE</div>
+      <div class="mode-select-row" id="modeSelectRow">
+        <button class="mode-btn on" data-mode="circuit"><span class="mode-tag">CIRCUIT</span><b>Downtown GP</b><small>2 Laps · 5 Rivals</small></button>
+        <button class="mode-btn" data-mode="sprint"><span class="mode-tag">SPRINT</span><b>Coastal Dash</b><small>Point to Point</small></button>
+        <button class="mode-btn" data-mode="time"><span class="mode-tag">TIME TRIAL</span><b>Apex Attack</b><small>Solo Record</small></button>
+        <button class="mode-btn" data-mode="free"><span class="mode-tag">SANDBOX</span><b>Free Drive</b><small>Open City</small></button>
+      </div>
+    </div>
+
     <div class="actions">
       <button id="btnCam" class="btn primary">Play with camera</button>
       <button id="btnKey" class="btn">Keyboard</button>
       <button id="btnGarage" class="btn ghost">Garage</button>
+      <button id="btnOpenCalib" class="btn ghost">Gesture Setup</button>
     </div>
     <div id="menuMsg"></div>
     <ul class="how">
@@ -147,11 +178,59 @@
 
     <div id="settingsBtns">
       <button id="btnResume" class="btn primary small">Resume</button>
+      <button id="btnCalibFromSettings" class="btn small">Gesture Setup</button>
       <button id="btnGarageIn" class="btn small">Change vehicle</button>
       <button id="btnRestartCar" class="btn ghost small">Reset car</button>
       <button id="btnFull" class="btn ghost small">Fullscreen</button>
       <button id="btnDefaults" class="btn ghost small">Defaults</button>
       <button id="btnQuitMenu" class="btn ghost small">Main menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========================= RACE RESULTS MODAL ========================= -->
+<div id="raceResultsModal" class="modal-backdrop" style="display:none;">
+  <div class="modal-card glass">
+    <div class="modal-glow"></div>
+    <h2 id="resTitle" class="res-win">VICTORY!</h2>
+    <div class="res-pos-row">
+      <span id="resPos">1ST</span><small id="resTotal">/ 6</small>
+    </div>
+    <div class="res-stats-grid">
+      <div class="res-stat-item"><small>RACE TIME</small><b id="resTime">01:23.45</b></div>
+      <div class="res-stat-item"><small>REWARD</small><b id="resCoins" class="coin-reward">+250</b></div>
+    </div>
+    <div class="res-actions">
+      <button id="btnRaceRetry" class="btn primary">Play Again</button>
+      <button id="btnRaceGarage" class="btn ghost">Garage</button>
+      <button id="btnRaceMenu" class="btn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========================= GESTURE CALIBRATION MODAL ========================= -->
+<div id="calibModal" class="modal-backdrop" style="display:none;">
+  <div class="modal-card glass calib-card">
+    <h2>Gesture Calibration & Status</h2>
+    <div id="wsStatusBadge" class="status-badge fallback">Using Browser MediaPipe</div>
+    <div class="calib-cam-wrap">
+      <video id="calibVideo" autoplay muted playsinline></video>
+      <canvas id="calibOverlay" width="320" height="240"></canvas>
+    </div>
+    <div class="steer-meter-wrap">
+      <div class="steer-needle-track">
+        <div id="steerNeedle" class="steer-needle"></div>
+        <div class="steer-center-mark"></div>
+      </div>
+      <div class="steer-meter-labels"><span>LEFT</span><span>CENTER</span><span>RIGHT</span></div>
+    </div>
+    <div class="calib-controls">
+      <div class="settingsRow"><label>Deadzone</label><input type="range" id="calibDeadzone" min="2" max="25" value="8"><span class="val" id="calibDeadzoneVal">8%</span></div>
+      <div class="settingsRow"><label>Sensitivity</label><input type="range" id="calibSens" min="50" max="200" value="100"><span class="val" id="calibSensVal">100%</span></div>
+    </div>
+    <div class="calib-actions">
+      <button id="btnCalibCenter" class="btn primary small">Set Neutral Center</button>
+      <button id="btnCloseCalib" class="btn ghost small">Close</button>
     </div>
   </div>
 </div>
@@ -164,6 +243,7 @@
 <script src="js/vehicles-cars.js"></script>
 <script src="js/vehicles-cars2.js"></script>
 <script src="js/vehicles-bikes.js"></script>
+<script src="js/racing-core.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

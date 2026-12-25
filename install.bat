@@ -3,9 +3,8 @@ cd /d "%~dp0"
 echo ===============================================
 echo   GestureDrive - Python 3.14 Installer
 echo ===============================================
-py -3.14 -m pip install --upgrade pip
-if errorlevel 1 goto fail
-py -3.14 -m pip install -r requirements.txt
+py -3.14 -m pip install --upgrade pip || python -m pip install --upgrade pip
+py -3.14 -m pip install -r desktop-controller\requirements.txt || python -m pip install -r desktop-controller\requirements.txt
 if errorlevel 1 goto fail
 echo.
 echo Installation complete.
