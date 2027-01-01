@@ -83,48 +83,43 @@
 
 <!-- =============================== MAIN MENU =============================== -->
 <div id="menu">
-  <div class="menuShade"></div>
   <header class="menuTop">
-    <div class="logoMark"><svg viewBox="0 0 48 48"><use href="#i-wheel"/></svg></div>
-    <div class="grow"></div>
-    <div id="menuControllerBadge" class="status-badge fallback" title="Controller Status">Using Browser MediaPipe</div>
-    <div class="walletPill" id="menuWallet"><svg class="ic"><use href="#i-coin"/></svg><span>0</span></div>
+    <button id="btnGarage"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg>Garage</button>
+    <button id="btnOpenCalib"><svg viewBox="0 0 24 24"><path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-12 5l-5-7q0-3 3-2l2 2"/></svg>Gesture setup</button>
+    <div class="walletPill" id="menuWallet" title="Coins"><svg class="ic"><use href="#i-coin"/></svg><span>0</span></div>
   </header>
-
   <main class="hero">
-    <h1 class="title">Gesture<br>Drive</h1>
-    <div class="lane"></div>
-    <p class="tagline">High-speed arcade racing powered by computer-vision hand gestures and keyboard controls.</p>
-    
-    <!-- Mode Selection -->
-    <div class="mode-select-wrap">
-      <div class="mode-select-label">SELECT RACE MODE</div>
-      <div class="mode-select-row" id="modeSelectRow">
-        <button class="mode-btn on" data-mode="circuit"><span class="mode-tag">CIRCUIT</span><b>Downtown GP</b><small>2 Laps · 5 Rivals</small></button>
-        <button class="mode-btn" data-mode="sprint"><span class="mode-tag">SPRINT</span><b>Coastal Dash</b><small>Point to Point</small></button>
-        <button class="mode-btn" data-mode="time"><span class="mode-tag">TIME TRIAL</span><b>Apex Attack</b><small>Solo Record</small></button>
-        <button class="mode-btn" data-mode="free"><span class="mode-tag">SANDBOX</span><b>Free Drive</b><small>Open City</small></button>
+    <h1>Gesture <span>Drive</span></h1>
+    <section class="eventPanel frost" aria-label="Drive options">
+      <h2>Choose an event</h2>
+      <div id="modeSelectRow">
+        <button class="mode-btn on" aria-pressed="true" data-mode="circuit">
+          <svg viewBox="0 0 48 32"><path d="M4 21 12 8Q14 5 18 5H39Q46 5 43 12L39 21Q36 27 30 23L24 19Q20 16 16 22L13 26Q4 32 4 21Z"/></svg>
+          <span><b>Downtown GP</b><small>Circuit &middot; 2 laps &middot; 5 rivals</small></span>
+        </button>
+        <button class="mode-btn" aria-pressed="false" data-mode="sprint">
+          <svg viewBox="0 0 48 32"><path d="M5 26 12 17Q15 13 21 16L25 18Q31 21 35 15L42 5M4 22l5 4M38 5l5 4"/></svg>
+          <span><b>Coastal Dash</b><small>Sprint &middot; Point to point</small></span>
+        </button>
+        <button class="mode-btn" aria-pressed="false" data-mode="time">
+          <svg viewBox="0 0 48 32"><circle cx="24" cy="18" r="11"/><path d="M21 3h6M24 3v4M33 10l3-3M24 18l5-5M4 15h5M7 21h3"/></svg>
+          <span><b>Apex Attack</b><small>Time trial &middot; Solo</small></span>
+        </button>
+        <button class="mode-btn" aria-pressed="false" data-mode="free">
+          <svg viewBox="0 0 48 32"><path d="M4 26 17 6h14l13 20M24 7v2M24 13v3M24 21v5"/></svg>
+          <span><b>Free Drive</b><small>Explore the city</small></span>
+        </button>
       </div>
-    </div>
-
-    <div class="actions">
-      <button id="btnCam" class="btn primary">Play with camera</button>
-      <button id="btnKey" class="btn">Keyboard</button>
-      <button id="btnGarage" class="btn ghost">Garage</button>
-      <button id="btnOpenCalib" class="btn ghost">Gesture Setup</button>
-    </div>
-    <div id="menuMsg"></div>
-    <ul class="how">
-      <li><svg class="ic big"><use href="#i-steer"/></svg><span><b>Both hands up</b>Tilt them like a wheel to steer</span></li>
-      <li><svg class="ic big green"><use href="#i-point"/></svg><span><b>Right index finger</b>Point up for gas</span></li>
-      <li><svg class="ic big red"><use href="#i-point"/></svg><span><b>Left index finger</b>Point up to brake and reverse</span></li>
-    </ul>
-    <p class="hint">Sit an arm's length from the camera in a well-lit room, and turn your sound on.</p>
+      <div class="actions">
+        <button id="btnCam" class="btn primary"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="3"/><path d="m15 10 7-4v12l-7-4"/></svg>Play with camera</button>
+        <button id="btnKey" class="btn"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.2M9 9h.2M13 9h.2M17 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/></svg>Keyboard</button>
+      </div>
+      <div id="menuMsg" role="status"></div>
+    </section>
   </main>
-
-  <aside class="rideCard glass" id="rideCard">
-    <div class="rideTop"><span class="rideCls" id="rideCls">Hot hatch</span><button class="link" id="btnChange">Change ride</button></div>
-    <div class="rideName" id="rideName">Comet S</div>
+  <aside class="rideCard frost" id="rideCard">
+    <div><span id="rideCls"></span><div id="rideName"></div></div>
+    <button id="btnChange">Change ride <span aria-hidden="true">&#8599;</span></button>
     <div class="bars" id="rideBars"></div>
   </aside>
 </div>
@@ -155,36 +150,34 @@
 
 <!-- =============================== SETTINGS =============================== -->
 <div id="settingsMenu">
-  <div id="settingsBox">
-    <h2>Paused</h2>
-
-    <h3>Sound</h3>
-    <div class="settingsRow"><label for="volSlider">Master volume</label><input type="range" id="volSlider" min="0" max="100" value="80"><span class="val" id="volVal">80%</span></div>
-    <div class="settingsRow"><label for="muteToggle">Mute</label><input type="checkbox" id="muteToggle"></div>
-
-    <h3>Sensitivity</h3>
-    <div class="settingsRow"><label for="steerSlider">Steering</label><input type="range" id="steerSlider" min="50" max="200" value="100"><span class="val" id="steerVal">100%</span></div>
-    <div class="settingsRow"><label for="gestureSlider">Gesture</label><input type="range" id="gestureSlider" min="50" max="200" value="100"><span class="val" id="gestureVal">100%</span></div>
-
-    <h3>Gameplay</h3>
-    <div class="settingsRow"><label for="autoToggleSettings">Auto-accelerate</label><input type="checkbox" id="autoToggleSettings"></div>
-    <div class="settingsRow"><label for="camToggle">Show camera preview</label><input type="checkbox" id="camToggle" checked></div>
-
-    <h3>Graphics</h3>
-    <div class="settingsRow"><label for="qualitySelect">Quality</label>
-      <select id="qualitySelect"><option value="auto">Auto</option><option value="low">Low (fastest)</option><option value="medium">Medium</option><option value="high">High</option></select></div>
-    <div class="settingsHint" id="qualityHint"></div>
-    <div class="settingsRow"><label for="fpsToggle">Show FPS</label><input type="checkbox" id="fpsToggle"></div>
-
-    <div id="settingsBtns">
-      <button id="btnResume" class="btn primary small">Resume</button>
-      <button id="btnCalibFromSettings" class="btn small">Gesture Setup</button>
-      <button id="btnGarageIn" class="btn small">Change vehicle</button>
-      <button id="btnRestartCar" class="btn ghost small">Reset car</button>
-      <button id="btnFull" class="btn ghost small">Fullscreen</button>
-      <button id="btnDefaults" class="btn ghost small">Defaults</button>
-      <button id="btnQuitMenu" class="btn ghost small">Main menu</button>
-    </div>
+  <div id="settingsBox" class="frost" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <section id="settingsBtns">
+      <h2 id="pauseTitle">Paused</h2>
+      <p id="pauseEvent"></p>
+      <button id="btnResume" class="btn primary">Resume <kbd>Esc</kbd></button>
+      <button id="btnRestartCar">Reset vehicle <kbd>R</kbd></button>
+      <button id="btnGarageIn">Change vehicle <kbd>G</kbd></button>
+      <button id="btnCalibFromSettings">Gesture setup</button>
+      <button id="btnFull">Fullscreen <kbd>F</kbd></button>
+      <button id="btnQuitMenu">Main menu</button>
+    </section>
+    <section class="preferences">
+      <header><h2>Settings</h2><button id="btnDefaults">Restore defaults</button></header>
+      <h3>Sound</h3>
+      <div class="settingsRow"><label for="volSlider">Master volume</label><input type="range" id="volSlider" min="0" max="100" value="80"><span class="val" id="volVal">80%</span></div>
+      <div class="settingsRow"><label for="muteToggle">Mute</label><input type="checkbox" id="muteToggle"></div>
+      <h3>Sensitivity</h3>
+      <div class="settingsRow"><label for="steerSlider">Steering</label><input type="range" id="steerSlider" min="50" max="200" value="100"><span class="val" id="steerVal">100%</span></div>
+      <div class="settingsRow"><label for="gestureSlider">Gesture</label><input type="range" id="gestureSlider" min="50" max="200" value="100"><span class="val" id="gestureVal">100%</span></div>
+      <h3>Gameplay</h3>
+      <div class="settingsRow"><label for="autoToggleSettings">Auto-accelerate</label><input type="checkbox" id="autoToggleSettings"></div>
+      <div class="settingsRow"><label for="camToggle">Show camera preview</label><input type="checkbox" id="camToggle" checked></div>
+      <h3>Graphics</h3>
+      <div class="settingsRow"><label for="qualitySelect">Quality</label>
+        <select id="qualitySelect"><option value="auto">Auto</option><option value="low">Low (fastest)</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+      <div class="settingsHint" id="qualityHint"></div>
+      <div class="settingsRow"><label for="fpsToggle">Show FPS</label><input type="checkbox" id="fpsToggle"></div>
+    </section>
   </div>
 </div>
 
@@ -212,6 +205,7 @@
 <div id="calibModal" class="modal-backdrop" style="display:none;">
   <div class="modal-card glass calib-card">
     <h2>Gesture Calibration & Status</h2>
+    <p>Hold both hands up and tilt them like a wheel. Raise your right index finger to accelerate or your left to brake and reverse.</p>
     <div id="wsStatusBadge" class="status-badge fallback">Using Browser MediaPipe</div>
     <div class="calib-cam-wrap">
       <video id="calibVideo" autoplay muted playsinline></video>

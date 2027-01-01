@@ -1633,11 +1633,16 @@ function syncSettingsUI() {
 function openSettings() {
   if (!state.playing || state.paused) return;
   state.paused = true;
+  $('pauseEvent').textContent = document.querySelector('.mode-btn.on b').textContent;
   silenceAudio();
   syncSettingsUI();
   $('settingsMenu').style.display = 'flex';
+  $('hud').inert = true;
+  $('settingsBox').scrollTop = 0;
+  $('btnResume').focus({ preventScroll: true });
 }
 function closeSettings() {
+  $('hud').inert = false;
   $('settingsMenu').style.display = 'none';
   if (state.paused) { state.paused = false; lastT = performance.now(); }
   if (audio.ctx && audio.ctx.state === 'suspended' && audio.ctx.resume) audio.ctx.resume();
@@ -2085,6 +2090,17 @@ function garageFrame(now, dt) {
 
 /* ================================================================ keyboard */
 window.addEventListener('keydown', function (e) {
+  if ($('calibModal').style.display === 'flex') {
+    if (e.code === 'Escape') closeCalibration();
+    return;
+  }
+  if (e.code === 'Escape' && e.repeat) return;
+  if (state.paused && !state.garage && e.code === 'KeyR') {
+    $('btnRestartCar').click();
+    return;
+  }
+  if (e.code === 'Space' && e.target.closest?.('#menu button, #settingsMenu button, #garage button')) return;
+  if (state.paused && e.target.matches?.('input, select') && (e.code.startsWith('Arrow') || e.code === 'Space')) return;
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].indexOf(e.code) >= 0) e.preventDefault();
   if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && state.playing && !state.garage && !state.paused) {
@@ -2222,9 +2238,13 @@ function frame(now) {
     if (!Q.minimapIntervalMs || now - lastMinimap >= Q.minimapIntervalMs) { drawMinimap(dt); lastMinimap = now; }
   } else {
     menuT += dt; updateTraffic(dt); updateChunks(false);
-    const d = cur.obj.userData.dims, wide = window.innerWidth / window.innerHeight > 1.05;
-    setViewShift(wide ? 0.2 : 0, wide ? 0 : 0.17);
-    const asp = window.innerWidth / window.innerHeight, R = (d.L * 1.05 + 3.4) / (wide ? 1 : Math.max(0.35, Math.min(1, asp)) * 0.95), a = 0.62 + Math.sin(menuT * 0.32) * 0.95;
+    const d = cur.obj.userData.dims, wide = window.innerWidth > 760;
+    const compact = window.innerWidth < 960;
+    setViewShift(wide ? (compact ? 0.235 : 0.2) : 0, wide ? 0.045 : 0.26);
+    const asp = window.innerWidth / window.innerHeight;
+    const scale = wide ? Math.min(1, asp / (compact ? 1.95 : 1.55)) : clamp(asp, 0.35, 1) * 0.95;
+    const R = (d.L * 1.05 + 3.4) / scale;
+    const a = 0.87 + Math.sin(menuT * 0.23) * 0.28;
     camera.fov = 36; camera.updateProjectionMatrix();
     camera.position.set(car.x + Math.sin(a) * R, d.H * 0.8 + 0.55 + Math.sin(menuT * 0.5) * 0.12, car.z + Math.cos(a) * R);
     camera.lookAt(car.x, d.H * 0.4, car.z);
@@ -2269,8 +2289,9 @@ window._selectedRaceMode = selectedMode;
 const modeBtns = document.querySelectorAll('#modeSelectRow .mode-btn');
 modeBtns.forEach(function (btn) {
   btn.addEventListener('click', function () {
-    modeBtns.forEach(function (b) { b.classList.remove('on'); });
+    modeBtns.forEach(function (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     btn.classList.add('on');
+    btn.setAttribute('aria-pressed', 'true');
     selectedMode = btn.dataset.mode || 'circuit';
     window._selectedRaceMode = selectedMode;
     const nameEl = $('hudModeName');
@@ -2335,6 +2356,7 @@ $('btnCam').addEventListener('click', async function () {
     if (err && err.name === 'NotAllowedError') why = 'camera permission was blocked';
     if (err && err.name === 'NotFoundError') why = 'no camera was found';
     msg.textContent = 'Could not start the camera (' + why + '). You can play with the keyboard instead.';
+  } finally {
     $('btnCam').disabled = false; $('btnKey').disabled = false;
   }
 });
