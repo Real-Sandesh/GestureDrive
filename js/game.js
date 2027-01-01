@@ -12,7 +12,7 @@ const SETTINGS = { maxSpeed: 42, acceleration: 16, brakePower: 38, turnSpeed: 1.
 const BASE_SETTINGS = { steerFullDeg: SETTINGS.steerFullDeg, turnSpeed: SETTINGS.turnSpeed, fingerRatio: SETTINGS.fingerRatio };
 
 const PREFS_KEY = 'gesturedrive_prefs_v1', SAVE_KEY = 'gesturedrive_save_v1';
-const prefs = { volume: 80, muted: false, steerSensitivity: 100, gestureSensitivity: 100, autoAccel: false, showCam: true, quality: 'auto', showFps: false, mapZoom: 1 };
+const prefs = { volume: 80, muted: false, steerSensitivity: 100, gestureSensitivity: 100, autoAccel: false, showCam: true, quality: 'auto', weather: 'auto', showFps: false, mapZoom: 1 };
 const DEFAULT_PREFS = Object.assign({}, prefs);
 // Everything you earn or buy lives in this save object (localStorage).
 const save = { coins: 0, owned: ['comet'], selected: 'comet', paints: {}, bestSpeed: 0 };
@@ -90,6 +90,10 @@ function applyPixelRatio() { renderer.setPixelRatio(Math.min(window.devicePixelR
 applyPixelRatio();
 
 const scene = new THREE.Scene();
+const weather = GDEnvironment.createWeather(scene, prefs.weather);
+const tracks = GDEnvironment.createTracks(scene);
+const moonDir = new THREE.Vector3(.6,.56,.5).normalize();
+const overcast = C(0x8796a4);
 scene.fog = new THREE.Fog(0x9fd3f5, Q.fogNear, Q.fogFar);
 const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 1400);
 const camPos = new THREE.Vector3();
@@ -205,6 +209,7 @@ scene.environment = envDay;
 
 /* -------------------------------------------------------------------- sky */
 const skyUniforms = {
+  moonDir: {value:moonDir}, rain:weather.rain,
   uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) },
   uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: { value: 0 }, uClouds: { value: 1 }, uDay: { value: 1 }
 };
@@ -212,7 +217,7 @@ const skyMat = new THREE.ShaderMaterial({
   uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
   vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.9999; }',
   fragmentShader: [
-    'varying vec3 vDir; uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uNight, uTime, uClouds, uDay;',
+    'varying vec3 vDir; uniform vec3 uTop, uHor, uSun, uSunCol, moonDir; uniform float rain; uniform float uNight, uTime, uClouds, uDay;',
     'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
     'float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
     '  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }',
@@ -227,7 +232,10 @@ const skyMat = new THREE.ShaderMaterial({
     '    float n = fbm(uv); float c = smoothstep(0.48, 0.82, n) * smoothstep(0.015, 0.2, d.y);',
     '    vec3 cc = mix(vec3(1.0), uHor * 1.6 + 0.15, 0.3) * (0.16 + 0.84 * uDay); cc += uSunCol * pow(sd, 3.0) * 0.5;',
     '    col = mix(col, cc, c * 0.85); }',
-    '  if (uNight > 0.02) { vec3 p = d * 110.0; float s = step(0.9965, hash(floor(p.xz + p.y * 3.1) + floor(p.yy))) * smoothstep(0.03, 0.3, h); col += vec3(0.9, 0.95, 1.0) * s * uNight; }',
+    '  if (uNight > 0.02) { vec2 p = d.xz / (1.0 + max(0.0,d.y)) * 160.0; float s = step(0.992, hash(floor(p))) * (1.0 - smoothstep(.04,.21,length(fract(p)-.5))) * smoothstep(0.03, 0.3, h); col += vec3(0.9, 0.95, 1.0) * s * uNight; }',
+    '  float md = max(dot(d,moonDir),0.0);',
+    '  col += vec3(.65,.79,1.) * uNight * (smoothstep(.9995,.9997,md) + .22 * pow(md,90.));',
+    '  col = mix(col, uHor * (.55 + .25*h), rain*.68);',
     '  gl_FragColor = vec4(col, 1.0);',
     '  #include <tonemapping_fragment>',
     '  #include <encodings_fragment>',
@@ -279,9 +287,11 @@ function updateSky(dt) {
   GDRacing.night.value = night;
   tmpA.copy(COL.night).lerp(COL.day, day).lerp(COL.dusk, dusk);          // horizon
   tmpB.copy(COL.topNight).lerp(COL.topDay, day).lerp(COL.topDusk, dusk * 0.6);   // zenith
+  tmpA.lerp(overcast,weather.rain.value*day*.76);
+  tmpB.lerp(overcast,weather.rain.value*day*.8);
   skyUniforms.uHor.value.copy(tmpA); skyUniforms.uTop.value.copy(tmpB);
   scene.fog.color.copy(tmpA); hillMat.color.copy(tmpA).multiplyScalar(0.62).lerp(tmpB, 0.25);
-  scene.fog.far = Q.fogFar * (1 - 0.3 * night);
+  scene.fog.far = Q.fogFar * (1 - 0.3 * night - .18 * weather.rain.value);
   const cosA = Math.cos(sky.t * Math.PI * 2);
   sunDir.set(-cosA * 0.85, Math.max(s, -0.4), 0.45).normalize();
   skyUniforms.uSun.value.copy(sunDir);
@@ -298,8 +308,9 @@ function updateSky(dt) {
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 200);
   } else {
     sun.color.copy(COL.moon); sun.intensity = 0.75 * night;
-    sun.position.copy(sun.target.position).set(sun.target.position.x + 60, sun.target.position.y + 160, sun.target.position.z + 50);
+    sun.position.copy(sun.target.position).addScaledVector(moonDir, 200);
   }
+  sun.intensity *= 1 - weather.rain.value*.57;
   renderer.toneMappingExposure = 0.79 + 0.09 * night;
   K.setEnvIntensity(0.26 + 0.69 * day);
   matLampHead.emissiveIntensity = 3.2 * clamp(night * 1.6 - 0.1, 0, 1);
@@ -352,7 +363,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE),
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
 scene.add(ground);
 
-const car = { x: -4, z: 0, y: 0, vy: 0, heading: 0, speed: 0, steer: 0, airborne: false, air: 0, trickSpin: 0, onRamp: null };
+const car = { x: -4, z: 0, y: 0, vy: 0, heading: 0, speed: 0, steer: 0, yawRate: 0, driftAngle: 0, airborne: false, air: 0, trickSpin: 0, onRamp: null };
 const boost = { t: 0, visual: 0, cooldown: 0, lastKey: false };
 const stats = { coins: 0, dist: 0, top: 0, jumps: 0 };
 
@@ -363,26 +374,73 @@ function chunkSeed(cx, cz) { return (Math.imul(cx, 73856093) ^ Math.imul(cz, 193
 function chunkKind(cx, cz) { const k = mulberry32(chunkSeed(cx, cz))(); return k < 0.38 ? 0 : k < 0.80 ? 1 : 2; }   // 0 city, 1 forest, 2 suburb
 
 const L = function (hex, o) { return new THREE.MeshLambertMaterial(Object.assign({ color: C(hex) }, o || {})); };
-const matTrunk = L(0x6e4a2c), matPine1 = L(0x2c7a3a), matPine2 = L(0x256a30), matPine3 = L(0x33873f), matLeaf = L(0x4a9a3a), matBush = L(0x3d8a34), matRock = L(0x8a8d90);
+const matTrunk = L(0x6e4a2c), matPine1 = L(0x245844), matPine2 = L(0x305f49), matPine3 = L(0x427651), matLeaf = L(0x588543), matBush = L(0x3d8a34), matRock = L(0x8a8d90);
 const matCoin = new THREE.MeshStandardMaterial({ color: C(0xffc928), metalness: 1, roughness: 0.28, emissive: C(0xb07600), emissiveIntensity: 0.5 });
 const matGem = new THREE.MeshStandardMaterial({ color: C(0x3fd0ff), metalness: 0.2, roughness: 0.1, emissive: C(0x1a90c8), emissiveIntensity: 0.9 });
 const matPad = new THREE.MeshBasicMaterial({ color: C(0x185283) }), matPadIn = new THREE.MeshBasicMaterial({ color: C(0x6db2ed) });
 const matRamp = L(0xff9a2a), matRampTop = L(0xffd23f), matBoostStrip = new THREE.MeshBasicMaterial({ color: C(0xff2020) }), matBoostStripGlow = new THREE.MeshBasicMaterial({ color: C(0xff6060) });
 const matMetal = L(0x9aa0a8), matDark = L(0x2a2d33), matAC = L(0x888c94), matWater = L(0x7ec8e3), matRedLt = new THREE.MeshBasicMaterial({ color: C(0xff3030) });
+const wetGate = new THREE.Vector4(0,0,0,0);
 const matRoad = new THREE.MeshLambertMaterial({ map: asphaltTex });
 // Paint the shoulder lines directly on the asphalt so the glow follows the
 // street without z-fighting with a second road surface.
 matRoad.onBeforeCompile = function (shader) {
   shader.uniforms.night = GDRacing.night;
-  shader.vertexShader = 'varying vec2 road;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\n road = abs(position.xz);');
-  shader.fragmentShader = 'varying vec2 road; uniform float night;\n' +
+  shader.uniforms.wet = weather.wet;
+  shader.uniforms.boxMin = {value:reflectMin};
+  shader.uniforms.boxMax = {value:reflectMax};
+  shader.uniforms.boxCount = reflections.count;
+  shader.uniforms.wetGate = {value:wetGate};
+  shader.uniforms.sunDir = {value:sunDir};
+  shader.uniforms.moonDir = {value:moonDir};
+  shader.vertexShader = 'varying vec3 surface; varying vec2 road;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n road = position.xz; surface = (modelMatrix * vec4(position,1.)).xyz;');
+  shader.fragmentShader = 'varying vec3 surface; varying vec2 road; uniform float night, wet; uniform vec3 sunDir, moonDir, boxMin[6], boxMax[6]; uniform int boxCount; uniform vec4 wetGate;\n' +
     shader.fragmentShader.replace('#include <tonemapping_fragment>', `
-      float edge = abs(min(road.x, road.y) - 7.45);
-      float span = 1. - smoothstep(71.7, 72., max(road.x,road.y));
+      if (wet > .001) {
+        vec3 eye = normalize(cameraPosition-surface);
+        vec2 grain = texture2D(map, vUv*.31).rg;
+        float gloss = smoothstep(.16,.36,grain.r);
+        vec3 reflection = reflect(-eye,vec3(0.,1.,0.));
+        vec3 sky = mix(vec3(.28,.36,.45),vec3(.045,.075,.15),night);
+        float grazing = pow(1.-max(0.,eye.y),3.);
+        float highlight = pow(max(dot(reflection,normalize(mix(sunDir,moonDir,night))),0.),42.);
+        vec3 reflected = sky*grazing*(.32+.38*gloss) + vec3(.75,.82,1.)*highlight;
+        // Break up reflected windows with the grain of the asphalt.
+        reflection.xz += (grain - .26)*.085;
+        vec3 inv = 1. / (reflection + .00001);
+        float closest = 115.;
+        for (int i=0; i<6; i++) {
+          if (i >= boxCount) break;
+          vec3 a = (boxMin[i] - surface)*inv;
+          vec3 b = (boxMax[i] - surface)*inv;
+          vec3 lo = min(a,b), hi = max(a,b);
+          float entry = max(max(lo.x,lo.y),lo.z);
+          if (entry > 0. && entry < min(min(hi.x,hi.y),hi.z)) closest = min(closest,entry);
+        }
+        if (closest < 115.) {
+          vec3 hit = surface + reflection*closest;
+          float pane = smoothstep(.32,.5,fract(hit.y/3.3)) * smoothstep(.3,.45,fract((hit.x+hit.z)/3.));
+          vec3 building = mix(vec3(.05,.08,.1),vec3(.27,.21,.12)*night+vec3(.08,.12,.16),pane);
+          reflected = mix(reflected,building*grazing,.8*(1.-smoothstep(75.,115.,closest)));
+        }
+        float denom = dot(reflection.xz,wetGate.zw);
+        if (denom > .01) {
+          float t = dot(wetGate.xy-surface.xz,wetGate.zw)/denom;
+          vec3 hit = surface + reflection*t;
+          float across = abs(dot(hit.xz-wetGate.xy,vec2(wetGate.w,-wetGate.z)));
+          float strip = min(abs(across-8.45),abs(hit.y-6.74));
+          if (t>0. && t<95. && across<9. && hit.y<7.5)
+            reflected += vec3(.01,.55,.76)*exp(-strip*2.6)*(.2+gloss)*(.45+.55*night);
+        }
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb*.33 + reflected, wet);
+      }
+      vec2 r = abs(road);
+      float edge = abs(min(r.x, r.y) - 7.45);
+      float span = 1. - smoothstep(71.7, 72., max(r.x,r.y));
       vec3 stripe = mix(vec3(.52,.56,.57),vec3(.015,.57,.79),night);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, stripe, span * (1. - smoothstep(.07,.15,edge)));
-      gl_FragColor.rgb += span * night * vec3(.0,.18,.35) * exp(-edge * 4.);
+      gl_FragColor.rgb += span * night * vec3(.0,.18,.35) * exp(-edge * (4.-wet*2.7));
       #include <tonemapping_fragment>
     `);
 };
@@ -395,9 +453,8 @@ const matLampGlow = new THREE.MeshBasicMaterial({ map: glowTex, color: C(0xffc07
 const geoRoadX = (function () { const g = new THREE.PlaneGeometry(CHUNK, ROAD_W); g.rotateX(-Math.PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * CHUNK / 10, u.getY(i) * ROAD_W / 10); return g; })();
 const geoRoadZ = (function () { const g = new THREE.PlaneGeometry(ROAD_W, CHUNK); g.rotateX(-Math.PI / 2); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * ROAD_W / 10, u.getY(i) * CHUNK / 10); return g; })();
 const geoPlane = new THREE.PlaneGeometry(1, 1); geoPlane.rotateX(-Math.PI / 2);
-const geoTrunk = new THREE.CylinderGeometry(0.5, 0.8, 1, 8);
-const geoCone = new THREE.ConeGeometry(1, 1, 9);
-const geoBlob = new THREE.IcosahedronGeometry(1, 1);
+const trees = GDEnvironment.treeGeometries(K.merge,mulberry32(8213));
+const geoTrunk = trees.trunk, geoCone = trees.pine, geoBlob = trees.crown;
 const geoBush = new THREE.IcosahedronGeometry(1, 0);
 const geoCoin = (function () {
   const pr = [[0, -0.09], [0.78, -0.09], [0.86, -0.13], [1, -0.13], [1, 0.13], [0.86, 0.13], [0.78, 0.09], [0, 0.09]].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
@@ -792,7 +849,7 @@ function buildChunk(cx, cz) {
       np++;
       dummy.scale.set(0, 0, 0); dummy.updateMatrix(); blobs.setMatrixAt(placed, dummy.matrix);
     } else {
-      dummy.scale.set(2.5 * s, 2.2 * s, 2.5 * s); dummy.position.set(tx, 5.2 * s, tz); dummy.updateMatrix(); blobs.setMatrixAt(placed, dummy.matrix); tint.setRGB(tone * 1.05, tone, tone * 0.85); blobs.setColorAt(placed, tint);
+      dummy.scale.set(2.5 * s, 2.35 * s, 2.5 * s); dummy.position.set(tx, 4.85 * s, tz); dummy.updateMatrix(); blobs.setMatrixAt(placed, dummy.matrix); tint.setRGB(tone * 1.05, tone, tone * 0.85); blobs.setColorAt(placed, tint);
     }
     chunk.colliders.push({ x: tx, z: tz, r: 0.9 * s, h: pine ? 8.8 * s : 6.4 * s });
     placed++;
@@ -833,7 +890,7 @@ function buildChunk(cx, cz) {
     const onX = rand() < 0.5, along = 25 + rand() * (CHUNK - 50), lane = rand() < 0.5 ? -4 : 4, px = onX ? ox + along : ox + lane, pz = onX ? oz + lane : oz + along;
     const base = new THREE.Mesh(geoPlane, matPad); base.scale.set(onX ? 9 : 3.8, 1, onX ? 3.8 : 9); base.position.set(px, 0.15, pz);
     const inn = new THREE.Mesh(geoPlane, matPadIn); inn.scale.set(onX ? 6 : 0.55, 1, onX ? 0.55 : 6); inn.position.set(px, 0.16, pz);
-    group.add(base); group.add(inn); chunk.pads.push({ x: px, z: pz, cool: 0 });
+    group.add(base); group.add(inn); chunk.pads.push({ x: px, z: pz, onX, cool: 0 });
   }
   // Ramps removed: road flow is now completely clear.
 
@@ -921,7 +978,10 @@ const reflectMin = Array.from({length: 6}, () => new THREE.Vector3());
 const reflectMax = reflectMin.map(() => new THREE.Vector3());
 const reflections = { count: {value:0}, daylight: {value:1}, x:Infinity, z:Infinity };
 function updateReflections() {
-  if (!Q.phys) return;
+  const gate = GDRacing.route && GDRacing.route.gates[GDRacing.currentCheckpointIdx];
+  if (gate) wetGate.set(gate.x,gate.z,gate.dir.x,gate.dir.z);
+  else wetGate.set(0,0,0,0);
+  if (!Q.phys) { reflections.count.value = 0; reflections.x = Infinity; return; }
   reflections.daylight.value = sky.daylight;
   if (Math.hypot(car.x - reflections.x, car.z - reflections.z) < 5) return;
   reflections.x = car.x; reflections.z = car.z;
@@ -938,9 +998,10 @@ function updateReflections() {
 function reflectCity(shader) {
   Object.assign(shader.uniforms, {
     boxMin: {value:reflectMin}, boxMax: {value:reflectMax}, boxCount:reflections.count,
-    daylight:reflections.daylight, solarDir:{value:sunDir}
+    daylight:reflections.daylight, solarDir:{value:sunDir}, lunarDir:{value:moonDir}, rain:weather.rain
   });
-  shader.fragmentShader = `uniform vec3 boxMin[6], boxMax[6], solarDir;
+  shader.fragmentShader = `uniform vec3 boxMin[6], boxMax[6], solarDir, lunarDir;
+    uniform float rain;
     uniform int boxCount;
     uniform float daylight;
   ` + shader.fragmentShader.replace('#include <tonemapping_fragment>', `
@@ -964,7 +1025,9 @@ function reflectCity(shader) {
     facade += vec3(0.6,0.35,0.12) * windows * (1.0 - daylight);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, facade, (0.12 + edge * 0.42) * (1.0 - smoothstep(70.0,125.0,nearest)));
     float glint = pow(saturate(dot(ray,solarDir)), 360.0) * daylight;
-    gl_FragColor.rgb += vec3(1.0,0.88,0.68) * glint * step(124.9, nearest);
+    float moon = pow(saturate(dot(ray,lunarDir)), 130.0) * (1.0 - daylight);
+    gl_FragColor.rgb += (vec3(1.0,.88,.68)*glint + vec3(.36,.55,.89)*moon) *
+      step(124.9,nearest) * (1.0-.72*rain) * (1.0-roughness*.65);
     #include <tonemapping_fragment>
   `);
 }
@@ -975,7 +1038,7 @@ function setVehicle(id) {
   obj.traverse(function (o) { if (o.isMesh) o.castShadow = o.castShadow && !(o.material && o.material.transparent); });
   if (Q.phys && obj.userData.paint) {
     for (const paint of obj.userData.paint) {
-      if (paint.isMeshPhysicalMaterial && paint.clearcoat) paint.onBeforeCompile = reflectCity;
+      if (paint.isMeshPhysicalMaterial) paint.onBeforeCompile = reflectCity;
     }
   }
   scene.add(obj);
@@ -1043,16 +1106,29 @@ function onRoad(x, z) {
   const dx = Math.min(mx, CHUNK - mx), dz = Math.min(mz, CHUNK - mz);
   return dx < ROAD_W / 2 + 0.5 || dz < ROAD_W / 2 + 0.5;
 }
+function tireSlip(input) {
+  if (car.airborne || car.speed < 5) return 0;
+  return clamp(Math.max(Math.abs(car.driftAngle)*2.3,
+    input.brake * (car.speed-12)/29),0,1);
+}
 let fxAcc = 0;
 function driveEffects(dt, input) {
   fxAcc += dt;
   const sp = Math.abs(car.speed), bike = cur.def.type === 'bike';
-  const braking = input.brake > 0 && car.speed > 12, corner = Math.abs(car.steer) > 0.6 && sp > 20 && !car.airborne;
+  const road = onRoad(car.x,car.z) && !car.airborne;
+  const slip = road ? tireSlip(input) : 0;
+  tracks.update(car,cur.obj.userData.spec,bike,slip,weather.wet.value);
   const wide = bike ? 0.15 : 0.75;
   if (fxAcc > 0.03) {
     fxAcc = 0;
-    if ((braking || corner) && !car.airborne) {
-      [-1, 1].forEach(function (s) { const p = rearPoint(1.1, s * wide); emit(p.x, 0.3, p.z, (Math.random() - 0.5) * 1.5, 0.8 + Math.random(), (Math.random() - 0.5) * 1.5, 1.1, 2.6, 0.9, cSmoke, 0.35, 0, 0); });
+    const spray = road && weather.wet.value > .12 && sp > 7;
+    if (slip > .18 || spray) {
+      const strength = spray ? Math.min(1,sp/30)*weather.wet.value : slip;
+      for (const side of [-1,1]) {
+        const p = rearPoint(1.1,side*wide);
+        emit(p.x,.19,p.z,side*.8-2*Math.sin(car.heading),.75+Math.random(),-2*Math.cos(car.heading),
+          .43,1.5,spray ? .37 : .78,cSmoke,strength*(spray ? .29 : .38),0,0);
+      }
     }
     if (!onRoad(car.x, car.z) && sp > 8 && !car.airborne) {
       [-1, 1].forEach(function (s) { const p = rearPoint(1.2, s * wide); emit(p.x, 0.3, p.z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 1.0, 2.2, 0.8, cDust, 0.4, 0, 0); });
@@ -1069,12 +1145,6 @@ function driveEffects(dt, input) {
                            (isPerf ? C(0x4cc9ff) : (Math.random() < 0.5 ? cFlameB : cFlameO));
           emit(p.x, 0.45 + car.y, p.z, -f * (isShock ? 8 : 5), 0.25, -g * (isShock ? 8 : 5), isShock ? 0.8 : 0.5, -1.4, 0.25, flameCol, 0.9, 1, 0);
         }
-      });
-    }
-    if (window.GDRacing && GDRacing.drift.isDrifting && !car.airborne) {
-      [-1, 1].forEach(function (s) {
-        const p = rearPoint(1.3, s * wide);
-        emit(p.x, 0.35, p.z, (Math.random() - 0.5) * 3, 1.2 + Math.random(), (Math.random() - 0.5) * 3, 1.3, 3.2, 0.85, cSmoke, 0.5, 0, 0);
       });
     }
   }
@@ -1126,7 +1196,9 @@ function initAudio() {
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
       const g = ctx.createGain(); g.gain.value = 0; src.connect(f); f.connect(g); g.connect(audio.master); src.start(); return { f: f, g: g };
     };
-    audio.skid = loopNoise(1400, 3, 'bandpass'); audio.wind = loopNoise(500, 0.7, 'lowpass');
+    audio.skid = loopNoise(780, 1.25, 'bandpass');
+    audio.rumble = loopNoise(200, .85, 'lowpass');
+    audio.rain = loopNoise(1900, .6, 'lowpass'); audio.wind = loopNoise(500, 0.7, 'lowpass');
     const h1 = ctx.createOscillator(); h1.type = 'square'; h1.frequency.value = 415;
     const h2 = ctx.createOscillator(); h2.type = 'square'; h2.frequency.value = 523;
     const hg = ctx.createGain(); hg.gain.value = 0; h1.connect(hg); h2.connect(hg); hg.connect(audio.master); h1.start(); h2.start(); audio.horn = hg;
@@ -1170,13 +1242,18 @@ function updateAudio(input) {
   const base = P.b0 + rp * P.b1 + g * P.b2;
   e.o1.frequency.setTargetAtTime(base, t, 0.04); e.o2.frequency.setTargetAtTime(base / 2, t, 0.04);
   e.lp.frequency.setTargetAtTime(P.c0 + rp * (P.c1 - P.c0) + throttle * P.c0 * 0.5, t, 0.05);
-  e.gain.gain.setTargetAtTime(P.g + throttle * P.g + rp * P.g * 0.5, t, 0.05);
+  e.gain.gain.setTargetAtTime(P.g * (.78 + throttle*.72 + rp*.37), t, .085);
   e.lfo.frequency.setTargetAtTime(Math.max(1, P.am[0] * (0.5 + rp)), t, 0.05);
   if (P.wh) { e.o3.frequency.setTargetAtTime(P.wh.f0 + (ev ? rp : rpm) * (P.wh.f1 - P.wh.f0), t, 0.05); e.wh.gain.setTargetAtTime(P.wh.g * (0.25 + throttle * 0.75) * (ev ? Math.min(1, sp / 6) : 1), t, 0.05); }
   else e.wh.gain.setTargetAtTime(0, t, 0.05);
-  const braking = input.brake > 0 && car.speed > 10, cornering = Math.abs(car.steer) > 0.65 && sp > 22;
-  const skid = Math.max(braking ? Math.min(1, sp / 25) : 0, cornering ? Math.min(1, (sp - 22) / 15) * Math.abs(car.steer) : 0);
-  audio.skid.g.gain.setTargetAtTime(skid * 0.10, t, 0.05); audio.skid.f.frequency.setTargetAtTime(1100 + sp * 12, t, 0.1);
+  const wet = weather.wet.value, moving = Math.min(1,sp/33);
+  const slip = tireSlip(input) * (onRoad(car.x,car.z) ? 1 : .18);
+  // Load the tires progressively. Ordinary steering makes no squeal.
+  audio.skid.g.gain.setTargetAtTime(slip*slip*.072*(1-.6*wet),t,.095);
+  audio.skid.f.frequency.setTargetAtTime(540+380*slip+sp*4+Math.sin(t*17)*28,t,.055);
+  audio.rumble.g.gain.setTargetAtTime((car.airborne ? 0 : moving)*(.08+.17*slip+.09*wet),t,.11);
+  audio.rumble.f.frequency.setTargetAtTime(160+sp*4+wet*160,t,.14);
+  audio.rain.g.gain.setTargetAtTime(.065*weather.rain.value,t,.25);
   audio.wind.g.gain.setTargetAtTime(Math.pow(sp / SETTINGS.maxSpeed, 2) * 0.09, t, 0.1);
   audio.horn.gain.setTargetAtTime(keys.KeyH ? 0.05 : 0, t, 0.01);
 }
@@ -1184,6 +1261,7 @@ function silenceAudio() {
   if (!audio.ctx || !audio.eng) return;
   const t = audio.ctx.currentTime;
   audio.eng.gain.gain.setTargetAtTime(0, t, 0.05); audio.eng.wh.gain.setTargetAtTime(0, t, 0.05);
+  audio.rain.g.gain.setTargetAtTime(0,t,.09); audio.rumble.g.gain.setTargetAtTime(0,t,.08);
   audio.skid.g.gain.setTargetAtTime(0, t, 0.05); audio.wind.g.gain.setTargetAtTime(0, t, 0.05); audio.horn.gain.setTargetAtTime(0, t, 0.02);
 }
 
@@ -1238,12 +1316,16 @@ function collideTraffic() {
 function stepCar(dt, input) {
   if (boost.cooldown > 0) boost.cooldown = Math.max(0, boost.cooldown - dt);
   
-  if (window.GDRacing) {
-    GDRacing.updateNitro(dt);
-    GDRacing.updateDrift(car, input, keys, dt, SETTINGS);
-  }
+  GDRacing.updateNitro(dt);
 
   const S = SETTINGS;
+  const bike = cur.def.type === 'bike', wet = weather.wet.value;
+  const handbrake = keys.Space && car.speed > 4;
+  if (input.brake > 0) {
+    boost.t = 0;
+    GDRacing.nitro.stage = 'none';
+    GDRacing.nitro.perfectWindow = 0;
+  }
   const nitroActive = window.GDRacing && GDRacing.nitro.stage !== 'none';
   const nitroMult = nitroActive ? GDRacing.nitro.tierMultiplier : 1.0;
   const boosting = boost.t > 0 || nitroActive;
@@ -1254,7 +1336,7 @@ function stepCar(dt, input) {
     car.speed += S.acceleration * (boosting ? (2.1 * nitroMult) : 1) * input.gas * room * dt;
   }
   if (input.brake > 0) {
-    if (car.speed > 0.5) car.speed -= S.brakePower * input.brake * dt;
+    if (car.speed > 0.5) car.speed = Math.max(0, car.speed - S.brakePower * input.brake * (1-.22*wet) * dt);
     else car.speed -= 12 * input.brake * dt;
   }
   if (input.gas <= 0 && input.brake <= 0) {
@@ -1269,10 +1351,17 @@ function stepCar(dt, input) {
     car.speed = Math.max(S.maxSpeed, car.speed - 12 * dt);
   }
   car.speed = clamp(car.speed, -10, Math.max(S.maxSpeed * 2, maxV));
-  car.steer += (input.steer - car.steer) * (1 - Math.exp(-12 * dt));
-  const grip = car.airborne ? 0.2 : Math.min(1, Math.abs(car.speed) / 6) / (1 + Math.abs(car.speed) / (0.83 * S.maxSpeed));
-  const handbrake = keys.Space && car.speed > 6 ? 1.35 : 1;
-  car.heading -= car.steer * S.turnSpeed * handbrake * grip * (car.speed >= 0 ? 1 : -1) * dt;
+  const speed = Math.abs(car.speed);
+  const turnIn = input.steer * car.steer < 0 ? 14 : input.steer ? 9 : 11;
+  car.steer += (input.steer-car.steer)*(1-Math.exp(-dt*turnIn));
+  GDRacing.updateDrift(car,input,keys,dt,wet,bike);
+  const grip = Math.min(1,speed/5) / (1 + speed/(.95*S.maxSpeed));
+  const corner = 1 + Math.min(.48,Math.abs(car.driftAngle)*1.25);
+  const yaw = -car.steer*S.turnSpeed*grip*corner*(handbrake ? 1.15 : 1)*
+    (car.airborne ? .16 : 1-.095*wet)*Math.sign(car.speed);
+  car.yawRate += (yaw-car.yawRate)*(1-Math.exp(-dt*(bike ? 12 : 9)));
+  car.heading += car.yawRate * dt;
+  car.speed *= Math.exp(-Math.abs(car.driftAngle)*dt*.24);
   if (car.airborne) {
     car.vy -= S.gravity * dt; car.y += car.vy * dt; car.air += dt;
     car.trickSpin += Math.abs(car.steer) * dt * 40;
@@ -1378,7 +1467,8 @@ function findEarliestHit(x0, z0, x1, z1) {
 // at all - i.e. sliding along a wall instead of grinding to a halt against it.
 function resolveHit(nx, nz) {
   const tough = cur.phys.tough, wallF = lerp(0.86, 0.95, tough), R = cur.phys.R;
-  const sgn = car.speed >= 0 ? 1 : -1, vheadx = Math.sin(car.heading) * sgn, vheadz = Math.cos(car.heading) * sgn;
+  const travel = car.heading + car.driftAngle;
+  const sgn = car.speed >= 0 ? 1 : -1, vheadx = Math.sin(travel) * sgn, vheadz = Math.cos(travel) * sgn;
   const into = clamp(-(vheadx * nx + vheadz * nz), 0, 1);
   const impact = Math.abs(car.speed) * into;
   car.speed *= lerp(1, wallF, into);
@@ -1433,7 +1523,8 @@ function moveCar(dt) {
   const dist = Math.abs(car.speed) * dt;
   if (dist < 1e-6) return impact;
   const stepLen = 1.2, n = Math.max(1, Math.ceil(dist / stepLen)), sub = dist / n;
-  const sgn = car.speed >= 0 ? 1 : -1, dirx = Math.sin(car.heading) * sgn, dirz = Math.cos(car.heading) * sgn;
+  const travel = car.heading + car.driftAngle;
+  const sgn = car.speed >= 0 ? 1 : -1, dirx = Math.sin(travel) * sgn, dirz = Math.cos(travel) * sgn;
   for (let i = 0; i < n; i++) {
     impact = Math.max(impact, sweepAndResolve(dirx, dirz, sub));
     impact = Math.max(impact, collide());
@@ -1577,13 +1668,17 @@ function updatePads(dt) {
   for (let i = 0; i < activePads.length; i++) {
     const p = activePads[i];
     if (p.cool > 0) { p.cool -= dt; continue; }
-    if (Math.hypot(car.x - p.x, car.z - p.z) < 5) { p.cool = 3; boost.t = 2.4; boostSound(); }
+    const dx = Math.abs(car.x - p.x), dz = Math.abs(car.z - p.z);
+    if (car.y < 0.5 && dx < (p.onX ? 4.5 : 1.9) && dz < (p.onX ? 1.9 : 4.5)) {
+      p.cool = 3; boost.t = 2.4; boostSound();
+    }
   }
 }
 
 /* ================================================================== camera */
 function placeCamera(snap, dt) {
-  const fx = Math.sin(car.heading), fz = Math.cos(car.heading), cm = cur.def.cam;
+  const chase = car.heading + car.driftAngle*.72;
+  const fx = Math.sin(chase), fz = Math.cos(chase), cm = cur.def.cam;
   const back = cm.back + clamp(car.speed, 0, SETTINGS.maxSpeed) * 0.05 + boost.visual * 2;
   const tx = car.x - fx * back, tz = car.z - fz * back, ty = cm.up + car.y * 0.5, k = snap ? 1 : 1 - Math.pow(0.0001, dt);
   const kY = snap ? 1 : (car.airborne ? 1 - Math.pow(0.02, dt) : k); // gentler vertical follow in the air: less yo-yo over jumps
@@ -1792,6 +1887,7 @@ function syncSettingsUI() {
   $('auto').checked = prefs.autoAccel;
   $('camToggle').checked = prefs.showCam;
   $('qualitySelect').value = prefs.quality;
+  $('weatherSelect').value = prefs.weather;
   $('fpsToggle').checked = prefs.showFps;
   updateQualityHint();
 }
@@ -1854,6 +1950,11 @@ $('camToggle').addEventListener('change', function () {
   savePrefs();
 });
 
+$('weatherSelect').addEventListener('change', function () {
+  prefs.weather = this.value;
+  weather.setMode(this.value);
+  savePrefs();
+});
 $('qualitySelect').addEventListener('change', function () {
   applyQuality(this.value);
   savePrefs();
@@ -1883,6 +1984,8 @@ $('btnDefaults').addEventListener('click', function () {
   $('bottomLeft').style.display = (prefs.showCam && gesture.on) ? '' : 'none';
   prefs.showFps = DEFAULT_PREFS.showFps;
   $('fpsBadge').style.display = 'none';
+  prefs.weather = DEFAULT_PREFS.weather;
+  weather.setMode(prefs.weather);
   applyQuality(DEFAULT_PREFS.quality);
   syncSettingsUI();
   savePrefs();
@@ -1948,8 +2051,9 @@ function readInput(now) {
   if (kl || kr) steer = (kr ? 1 : 0) - (kl ? 1 : 0);
   if (keys.KeyW || keys.ArrowUp) gas = 1;
   if (keys.KeyS || keys.ArrowDown) brake = 1;
-  if (keys.Space) brake = car.speed > 1 ? 0.65 : 0;
-  if (brake) gas = 0;
+  const sliding = keys.Space && !brake && Math.abs(steer) > .15;
+  if (keys.Space && !brake && car.speed > 1) brake = sliding ? .23 : .74;
+  if (brake && !sliding) gas = 0;
   if (prefs.autoAccel && !brake && car.speed < SETTINGS.maxSpeed * 0.72) gas = 1;
   return { steer: steer, gas: gas, brake: brake };
 }
@@ -2355,10 +2459,12 @@ window.addEventListener('keyup', function (e) { keys[e.code] = false; });
 $('btnSnd').addEventListener('click', function () { setMuted(!audio.muted); });
 $('btnQuitMenu').addEventListener('click', function () {
   closeSettings(); silenceAudio(); releaseWakeLock();
+  tracks.reset(true);
   GDRacing.startMode('free', scene, car);
+  $('gateHelp').hidden = true;
   $('toasts').replaceChildren();
   state.playing = false; $('hud').style.display = 'none'; $('menu').style.display = 'flex'; $('menuMsg').textContent = '';
-  car.x = -4; car.z = 0; car.y = 0; car.vy = 0; car.speed = 0; car.heading = 0; car.steer = 0; car.airborne = false; car.air = 0; car.trickSpin = 0; boost.t = 0; boost.cooldown = 0; sky.frozen = true; sky.t = 0.405; updateChunks(true); renderDirty = true;
+  car.x = -4; car.z = 0; car.y = 0; car.vy = 0; car.speed = 0; car.heading = 0; car.steer = car.driftAngle = car.yawRate = 0; car.airborne = false; car.air = 0; car.trickSpin = 0; boost.t = 0; boost.cooldown = 0; sky.frozen = true; sky.t = 0.405; updateChunks(true); renderDirty = true;
 });
 
 /* ============================================================ quality hint */
@@ -2395,12 +2501,14 @@ function resetCar() {
   const gate = inRace && race.route.gates[idx];
   const heading = gate ? Math.atan2(gate.dir.x, gate.dir.z) : 0;
   Object.assign(car, {x:start.x, z:start.z, heading, y:0, vy:0, speed:0, steer:0, airborne:false,
-    air:0, trickSpin:0, onRamp:null, driftAngle:0});
+    air:0, trickSpin:0, onRamp:null, driftAngle:0, yawRate:0});
   if (race) {
     race.lastSide = null;
+    race.driftScore = 0;
     Object.assign(race.drift, {angle:0, duration:0, isDrifting:false});
     Object.assign(race.nitro, {stage:'none', tierMultiplier:1, perfectWindow:0});
   }
+  tracks.reset(false);
   boost.t = boost.visual = boost.cooldown = shake = prevSpeed = pitchVisual = 0;
   timeScale = 1;
   updateChunks(true);
@@ -2416,10 +2524,12 @@ function frame(now) {
   if (state.playing && (state.paused || GDRacing.raceState === 'finished')) { if (renderDirty) { renderDirty = false; renderer.render(scene, camera); } return; }
   const elapsed = now - lastT, interval = Q.frameIntervalMs;
   if (interval && elapsed < interval - 1.5) return;
-  lastT = (interval && elapsed >= interval) ? now - (elapsed % interval) : now;
-  const dt = Math.min(0.033, Math.max(0.001, elapsed / 1000));
-  boost.visual += ((boost.t > 0 ? 1 : 0) - boost.visual) * Math.min(1, dt * (boost.t > 0 ? 9 : 3.2));
+  lastT = now;
+  const dt = clamp(elapsed / 1000, 0.001, 0.08);
+  const boosted = boost.t > 0 || GDRacing.nitro.stage !== 'none';
+  boost.visual += ((boosted ? 1 : 0) - boost.visual) * Math.min(1, dt * (boosted ? 9 : 3.2));
 
+  if (!state.photo) weather.update(state.playing ? dt : 0,Q.lowfx);
   sun.target.position.set(Math.round(car.x / 2) * 2, 0, Math.round(car.z / 2) * 2);
   if (Q.skyIntervalMs) { skyAccum += dt; if (skyAccum * 1000 >= Q.skyIntervalMs) { updateSky(skyAccum); skyAccum = 0; } } else updateSky(dt);
 
@@ -2435,15 +2545,20 @@ function frame(now) {
     timeScale += ((wantSlowmo ? 0.4 : 1) - timeScale) * Math.min(1, dt * 6);
     const gdt = dt * timeScale;
     if (!grid) {
-      stepCar(gdt, input);
-      let impact = moveCar(gdt);
-      checkRamps(gdt);
-      if (GDRacing.currentMode === 'free') {
-        updateTraffic(gdt);
-        impact = Math.max(impact, collideTraffic());
+      // Bound steering and collision steps even when rendering dips below 30 fps.
+      const steps = Math.ceil(gdt * 60), step = gdt / steps;
+      for (let i = 0; i < steps; i++) {
+        stepCar(step, input);
+        let impact = moveCar(step);
+        checkRamps(step);
+        if (GDRacing.currentMode === 'free') {
+          updateTraffic(step);
+          impact = Math.max(impact, collideTraffic());
+        }
+        handleImpact(impact, step);
+        updatePads(step);
       }
-      handleImpact(impact, gdt);
-      updateChunks(false); updateCoins(dt); updatePads(dt); driveEffects(gdt, input);
+      updateChunks(false); updateCoins(dt); driveEffects(gdt, input);
     }
     placeCamera(false, gdt); updateAudio(input);
     if (window.GDRacing) {
@@ -2463,7 +2578,7 @@ function frame(now) {
         const offCourse = race.lastSide >= 0 || Math.cos(bearing) < -0.1;
         $('gateArrow').style.transform = 'rotate(' + bearing + 'rad)';
         $('gateArrow').classList.toggle('missed', offCourse);
-        $('gateArrow').title = offCourse ? 'Return to the gate or press R to reset' : 'Direction to next gate';
+        $('gateHelp').hidden = !offCourse;
         hudText('hudCkptDist', Math.round(Math.hypot(pt.x - car.x, pt.z - car.z)) + ' m');
         hudText('hudRankNum', race.playerPosition);
         hudText('hudRaceTimer', race.formatTime(race.raceTime));
@@ -2500,7 +2615,7 @@ function frame(now) {
   skyDome.position.copy(camera.position); hills.position.set(camera.position.x, 0, camera.position.z);
   const o = cur.obj;
   if (!state.photo) {
-    o.position.set(car.x, car.y, car.z); o.rotation.y = car.heading + (car.driftAngle || 0);
+    o.position.set(car.x, car.y, car.z); o.rotation.y = car.heading;
     const targetPitch = car.airborne ? clamp(-car.vy * 0.03, -0.35, 0.35) : 0;
     pitchVisual += (targetPitch - pitchVisual) * Math.min(1, dt * 10); o.rotation.x = pitchVisual;
     const acc = (car.speed - prevSpeed) / Math.max(dt, 0.001); prevSpeed = car.speed;
@@ -2525,10 +2640,17 @@ function beginGame() {
 }
 
 function startEvent() {
+  tracks.reset(true);
+  GDRacing.audioCtx = audio.ctx;
+  GDRacing.output = audio.master;
   GDRacing.startMode(window._selectedRaceMode || 'circuit', scene, car);
   traffic.forEach(t => { t.mesh.visible = GDRacing.currentMode === 'free'; });
   resetCar();
-  hudLast.gate = null;
+  activePads.forEach(p => { p.cool = 0; });
+  gainSum = gainTimer = combo.chain = 0;
+  $('coinGain').classList.remove('show');
+  $('combo').classList.remove('on');
+  hudLast.combo = hudLast.gate = null;
   $('toasts').replaceChildren();
   lastT = performance.now();
   renderDirty = true;
@@ -2669,7 +2791,7 @@ function collisionSelfTest(opts) {
 
 window.__gd = {
   scene: scene, renderer: renderer, camera: camera, car: car, state: state, boost: boost, stats: stats, sky: sky, traffic: traffic, chunks: chunks, gesture: gesture, audio: audio, keys: keys,
-  analyzeHands: analyzeHands, SETTINGS: SETTINGS, Q: Q, prefs: prefs, applyQuality: applyQuality, save: save, defs: defs,
+  weather, analyzeHands: analyzeHands, SETTINGS: SETTINGS, Q: Q, prefs: prefs, applyQuality: applyQuality, save: save, defs: defs,
   addCoins: function (n) { save.coins += n; updateWallet(); savePrefs(); return save.coins; },
   unlockAll: function () { defs.forEach(function (d) { if (!isOwned(d.id)) save.owned.push(d.id); }); savePrefs(); },
   setVehicle: function (id) { save.selected = id; setVehicle(id); savePrefs(); },
@@ -2681,8 +2803,10 @@ window.__gd = {
     const log = [];
     for (let i = 0; i < steps; i++) {
       stepCar(dt, inp);
-      const impact = Math.max(moveCar(dt), collideTraffic());
-      checkRamps(dt); updateTraffic(dt); handleImpact(impact, dt); updatePads(dt);
+      let impact = moveCar(dt);
+      checkRamps(dt);
+      if (GDRacing.currentMode === 'free') { updateTraffic(dt); impact = Math.max(impact,collideTraffic()); }
+      handleImpact(impact, dt); updatePads(dt);
       log.push({ x: car.x, z: car.z, y: car.y, speed: car.speed, airborne: car.airborne, onRamp: !!car.onRamp });
     }
     return log;

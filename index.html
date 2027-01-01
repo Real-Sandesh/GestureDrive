@@ -31,6 +31,7 @@
     <div><small><svg id="gateArrow" viewBox="0 0 20 20" aria-label="Gate direction"><path d="M10 0 19 19 10 15 1 19Z" fill="currentColor"/></svg>Next gate</small><strong id="hudCkptDist"></strong></div>
     <div id="gateProgress" aria-hidden="true"></div>
   </section>
+  <div id="gateHelp" hidden>Return to gate <kbd>R</kbd> Reset</div>
   <div id="raceCountdownBanner" style="display:none">3</div>
 
   <aside id="topLeft" class="frost">
@@ -174,6 +175,8 @@
       <div class="settingsRow"><label for="autoToggleSettings">Auto-accelerate</label><input type="checkbox" id="autoToggleSettings"></div>
       <div class="settingsRow"><label for="camToggle">Show camera preview</label><input type="checkbox" id="camToggle" checked></div>
       <h3>Graphics</h3>
+      <div class="settingsRow"><label for="weatherSelect">Weather</label>
+        <select id="weatherSelect"><option value="auto">Occasional rain</option><option value="dry">Dry</option><option value="rain">Rain</option></select></div>
       <div class="settingsRow"><label for="qualitySelect">Quality</label>
         <select id="qualitySelect"><option value="auto">Auto</option><option value="low">Low (fastest)</option><option value="medium">Medium</option><option value="high">High</option></select></div>
       <div class="settingsHint" id="qualityHint"></div>
@@ -240,6 +243,7 @@
 <script src="js/vehicles-cars2.js"></script>
 <script src="js/vehicles-bikes.js"></script>
 <script src="js/racing-core.js"></script>
+<script src="js/environment.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

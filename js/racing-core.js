@@ -48,10 +48,7 @@ const GDRacing = window.GDRacing = {
   drift: {
     isDrifting: false,
     angle: 0,             // radians
-    targetAngle: 0,
-    direction: 0,         // -1 left, 1 right
-    duration: 0,
-    minSpeed: 14          // m/s required to break traction
+    duration: 0
   },
 
   // WebSocket Desktop Controller connection
@@ -270,45 +267,45 @@ GDRacing.updateNitro = function (dt) {
 };
 
 /* ---------------------------------------------------------------- Drift Physics */
-GDRacing.updateDrift = function (car, input, keys, dt, S) {
+// The body yaws first. The rear tires regain lateral grip gradually, so
+// countersteering can arrest a slide without snapping the car straight.
+GDRacing.updateDrift = function (car, input, keys, dt, wet, bike) {
   const d = GDRacing.drift;
-  const speed = Math.abs(car.speed);
-  const wantDrift = (keys.Space || (Math.abs(input.steer) > 0.55 && input.brake > 0)) && speed > d.minSpeed && !car.airborne;
-
-  if (wantDrift) {
-    if (!d.isDrifting) {
-      d.isDrifting = true;
-      d.duration = 0;
-      d.direction = Math.sign(input.steer || car.steer || 1);
-      GDRacing.playDriftScreech(true);
-    }
-    
+  const speed = Math.max(0,car.speed);
+  const steer = car.steer;
+  const lateral = Math.abs(steer) * speed;
+  const loaded = speed > (d.isDrifting ? 7 : 11) && !car.airborne;
+  const initiate = keys.Space || input.brake > .35 || lateral > 31 - wet*7;
+  const hold = d.isDrifting && input.gas && lateral > 13;
+  const sliding = loaded && Math.abs(steer) > .22 && (initiate || hold);
+  const maxAngle = bike ? .23 : .55;
+  const load = Math.min(1,speed / 24);
+  const amount = keys.Space ? 1 : input.brake ? .78 : .56;
+  const counter = d.angle * input.steer < -.025;
+  const target = sliding && !counter ? steer * maxAngle * load * amount * (1+.18*wet) : 0;
+  const response = counter ? 9 : sliding ? 5.4 : 4.6-wet*1.7;
+  const delta = (target-d.angle) * (1-Math.exp(-dt*response));
+  // Never build slip faster than the vehicle actually rotates into the corner.
+  const limit = Math.abs(car.yawRate)*dt*.86;
+  d.angle += Math.abs(target) > Math.abs(d.angle) ? Math.max(-limit,Math.min(limit,delta)) : delta;
+  car.driftAngle = d.angle;
+  const active = loaded && Math.abs(d.angle) > (bike ? .065 : .11);
+  if (active) {
     d.duration += dt;
-    d.targetAngle = d.direction * Math.min(0.55, 0.22 + (speed / S.maxSpeed) * 0.3);
-    d.angle += (d.targetAngle - d.angle) * Math.min(1, dt * 7.5);
-
-    // Build nitro while drifting!
-    GDRacing.addNitro(14 * dt);
-    
-    // Accumulate drift points
-    const pts = Math.round(speed * 12 * dt);
+    const intensity = Math.min(1,Math.abs(d.angle)/maxAngle);
+    GDRacing.addNitro(14*intensity*dt);
+    const pts = speed*12*intensity*dt;
     GDRacing.driftScore += pts;
     GDRacing.score += pts;
-  } else {
-    if (d.isDrifting) {
-      d.isDrifting = false;
-      GDRacing.playDriftScreech(false);
-      if (d.duration > 0.6) {
-        GDRacing.showStuntToast('DRIFT +' + Math.round(GDRacing.driftScore), 'boost');
-        GDRacing.addNitro(10);
-      }
-      GDRacing.driftScore = 0;
+  } else if (d.isDrifting) {
+    if (d.duration > .6) {
+      GDRacing.showStuntToast('DRIFT +' + Math.round(GDRacing.driftScore), 'boost');
+      GDRacing.addNitro(10);
     }
-    // Return to neutral smoothly
-    d.angle += (0 - d.angle) * Math.min(1, dt * 10);
+    d.duration = 0;
+    GDRacing.driftScore = 0;
   }
-
-  car.driftAngle = d.angle;
+  d.isDrifting = active;
 };
 
 /* ---------------------------------------------------------------- AI Opponents */
@@ -666,31 +663,20 @@ GDRacing.updateRaceLoop = function (dt, playerCar, onFinishCallback) {
   if (GDRacing.raceState === 'countdown') {
     GDRacing.countdown -= dt;
     const cdEl = document.getElementById('raceCountdownBanner');
-    if (cdEl) {
-      cdEl.style.display = 'block';
-      if (GDRacing.countdown > 2.6) {
-        cdEl.textContent = '3';
-        cdEl.className = 'countdown-num c3';
-      } else if (GDRacing.countdown > 1.6) {
-        cdEl.textContent = '2';
-        cdEl.className = 'countdown-num c2';
-      } else if (GDRacing.countdown > 0.6) {
-        cdEl.textContent = '1';
-        cdEl.className = 'countdown-num c1';
-      } else if (GDRacing.countdown > 0) {
-        cdEl.textContent = 'GO!';
-        cdEl.className = 'countdown-num cgo';
-      } else {
-        cdEl.style.display = 'none';
-        GDRacing.raceState = 'racing';
-        GDRacing.playAudioTone(880, 0.4, 'sawtooth');
-      }
+    const count = Math.ceil(GDRacing.countdown - 0.6);
+    cdEl.style.display = 'block';
+    cdEl.textContent = count > 0 ? String(count) : 'GO!';
+    cdEl.className = count > 0 ? 'countdown-num' : 'countdown-num cgo';
+    if (count <= 0) {
+      GDRacing.raceState = 'racing';
+      GDRacing.playAudioTone(880, 0.4, 'sawtooth');
     }
     return;
   }
-
   if (GDRacing.raceState !== 'racing') return;
-
+  if (GDRacing.raceTime < .6 && GDRacing.raceTime + dt >= .6) {
+    document.getElementById('raceCountdownBanner').style.display = 'none';
+  }
   GDRacing.raceTime += dt;
 
   const track = GDRacing.activeTrack;
@@ -702,7 +688,7 @@ GDRacing.updateRaceLoop = function (dt, playerCar, onFinishCallback) {
   const side = dx * gate.dir.x + dz * gate.dir.z;
   const across = dx * gate.dir.z - dz * gate.dir.x;
   // Require a forward crossing between the posts. A missed gate stays active.
-  if (GDRacing.lastSide < 0 && side >= 0 && Math.abs(across) <= 8) {
+  if (GDRacing.lastSide !== null && GDRacing.lastSide < 0 && side >= 0 && Math.abs(across) <= 8) {
     GDRacing.onCheckpointPassed(gate, onFinishCallback);
     GDRacing.lastSide = null;
   } else {
@@ -742,6 +728,7 @@ GDRacing.onCheckpointPassed = function (pt, onFinishCallback) {
 GDRacing.finishRace = function (onFinishCallback) {
   GDRacing.raceState = 'finished';
   GDRacing.hideRaceHUD();
+  document.getElementById('gateHelp').hidden = true;
   const pos = GDRacing.playerPosition;
   const win = pos === 1;
   const track = GDRacing.activeTrack;
@@ -870,7 +857,7 @@ GDRacing.playAudioTone = function (freq, dur, type) {
     gain.gain.setValueAtTime(0.2, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(GDRacing.output || ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + dur);
   } catch (e) {}
@@ -899,14 +886,10 @@ GDRacing.playNitroSound = function (kind) {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
     }
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(GDRacing.output || ctx.destination);
     osc.start();
     osc.stop(now + 0.6);
   } catch (e) {}
-};
-
-GDRacing.playDriftScreech = function (start) {
-  // subtle audio feedback
 };
 
 GDRacing.playVictoryFanfare = function () {

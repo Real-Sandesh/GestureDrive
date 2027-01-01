@@ -537,3 +537,8 @@ body.lowfx #hud .frost { backdrop-filter:none; background-color:#101927ee }
 @media (max-width:560px) {
   #gateArrow { width:10px; height:10px; margin-right:2px }
 }
+#gateHelp {
+  position:absolute; left:50%; bottom:calc(var(--inset) + 98px); transform:translateX(-50%);
+  padding:7px 13px; white-space:nowrap; background:#101927ed; color:#ffb48b;
+  border-radius:10px; font-weight:600;
+}

@@ -68,9 +68,14 @@ address and port. Keyboard play uses bundled Three.js r128 and needs no network
 connection. Camera play requires camera permission and loads hand tracking
 assets online.
 
-Follow mint chevrons through each gate. Amber chevrons mark braking zones.
+Follow cyan chevrons through each gate. Amber chevrons mark braking zones.
 Press R to return to the last intersection if you miss a gate. Traffic is
 enabled in Free Drive. Time Trial records your best finish locally.
+
+To drift, steer at speed and briefly hold Space. Ease off the handbrake and countersteer
+to straighten out. In the pause menu, Weather offers Dry, Rain, or Occasional
+rain. Automatic showers last 28 to 52 seconds with 4 to 9 minutes of dry driving
+between them. Wet pavement reduces grip and takes time to dry.
 
 ### Deploy to Vercel
 
@@ -193,7 +198,7 @@ Progress is stored in `localStorage` under `gesturedrive_save_v1` (clear it to s
 ## Controls
 
 Camera: both hands up like a wheel to steer, right index finger up = gas, left index finger up = brake/reverse.
-Keyboard: W/A/S/D or arrows, Space = brake, Shift = nitro boost. R reset, G garage, C camera preview, H horn, M mute,
+Keyboard: W/A/S/D or arrows, Space = handbrake, Shift = nitro boost. R reset, G garage, C camera preview, H horn, M mute,
 Z minimap zoom, F fullscreen, P photo mode, Esc pause/exit.
 
 While driving, typing a vehicle's name (its id works too, e.g. `comet`, `spectre`, `ghost`) instantly unlocks and

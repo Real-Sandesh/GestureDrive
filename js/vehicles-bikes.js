@@ -46,6 +46,13 @@ K.buildBike = function (spec, opts) {
   };
   ctx.swing(0.11); ctx.swing(-0.11);
   spec.parts(ctx);
+  // Front brake hoses, axle caps and amber fork reflectors.
+  for (const side of [-1,1]) {
+    sst.add(K.tube(S(side*.117,A.y+.1,A.z), S(side*.117,H.y-.045,H.z+.024),.008,M.rubber,6));
+    sst.add(K.ell(.035,.034,.034,M.chrome, ...S(side*.128,A.y,A.z).toArray(),10));
+    const marker = S(side*.126,A.y+spec.fork*.32,A.z-Math.sin(spec.rake)*spec.fork*.32);
+    sst.add(K.ell(.015,.055,.019,K.lamp(0xff9b35,.32),...marker.toArray(),8));
+  }
 
   lean.add(K.bake(st));
   steerG.add(K.bake(sst));
@@ -61,13 +68,13 @@ function bikeAnimate(root, s) {
   for (let i = 0; i < ud.wheels.length; i++) ud.wheels[i].spin.rotation.x += sp * dt / ud.wheels[i].r;
   const ang = -s.steer * 0.42 / (1 + Math.abs(sp) / 20);
   ud.cur = ud.cur == null ? 0 : ud.cur;
-  ud.cur += (ang - ud.cur) * Math.min(1, dt * 12);
+  ud.cur += (ang - ud.cur) * (1-Math.exp(-12*dt));
   ud.steerG.quaternion.setFromAxisAngle(ud.axis, ud.cur);
   const spd = Math.min(1, Math.abs(sp) / 30);
   const L = ud.lean, leanT = s.steer * ud.spec.leanMax * spd;
-  L.rotation.z += (leanT - L.rotation.z) * Math.min(1, dt * 6);
+  L.rotation.z += (leanT - L.rotation.z) * (1-Math.exp(-6*dt));
   const pT = Math.max(-0.09, Math.min(0.09, -s.accel * 0.004));
-  L.rotation.x += (pT - L.rotation.x) * Math.min(1, dt * 6);
+  L.rotation.x += (pT - L.rotation.x) * (1-Math.exp(-6*dt));
   const Ls = ud.lights;
   for (let i = 0; i < Ls.head.length; i++) Ls.head[i].emissiveIntensity = 0.9 + s.night * 2.6;
   for (let i = 0; i < Ls.tail.length; i++) Ls.tail[i].emissiveIntensity = 0.6 + s.night * 0.9 + (s.brake > 0 ? 2.6 : 0);
