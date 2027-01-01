@@ -15,6 +15,22 @@ Trial: https://gesturedrive.vercel.app/
 - Tyre smoke, exhaust flames, sparks, street lamps that light up at night
 - Optional local Python gesture controller
 
+## Racing
+
+Choose Circuit, Sprint or Time Trial on the home screen, then open **Event settings**.
+Each mode has seven courses on the city streets. The preview shows the route,
+turn count and distance. Grand Tour covers 11.73 km per lap and supports up to
+10 laps. Cross City is a 12.22 km point-to-point sprint. Time Trial saves
+personal bests and checkpoint splits separately for each course.
+
+Choose Rookie, Sport or Expert rivals for races. Free Drive offers traffic
+density controls. Weather is available in every mode. During a drive, press
+**Esc** to open Event settings. Applying changes there restarts the event.
+
+Follow the cyan arrows and cross each gate in order. Press **R** to recover
+at the last checkpoint. To drift, turn at speed and tap **Space**, then hold
+the throttle to carry the slide. Countersteer to straighten out.
+
 ## Technologies
 
 - HTML, CSS and JavaScript

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gesture Drive</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23142238'/%3E%3Cpath d='M4 24 16 5 28 24 16 18Z' fill='%2322eaff'/%3E%3C/svg%3E">
+<link rel="icon" href="css/mark.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0f1120">
 <link rel="stylesheet" href="css/style.css">
@@ -92,7 +92,7 @@
     <div class="walletPill" id="menuWallet" title="Coins"><svg class="ic"><use href="#i-coin"/></svg><span>0</span></div>
   </header>
   <main class="hero">
-    <h1>Gesture <span>Drive</span></h1>
+    <h1><img src="css/wordmark.svg" alt="Gesture Drive" width="320" height="100"></h1>
     <section class="eventPanel frost" aria-label="Drive options">
       <header class="eventHeading"><h2>Choose an event</h2>
         <button id="eventSetup">Event settings <span aria-hidden="true">&#8599;</span></button>
@@ -203,7 +203,7 @@
       </svg>
       <div><strong id="eventDistance"></strong><span id="eventDetail"></span></div>
     </div>
-    <label>Route length<select id="courseLength"><option value="standard">Standard</option><option value="long">Long</option><option value="endurance">Endurance</option></select></label>
+    <label>Course<select id="courseLength"></select></label>
     <label>Circuit laps<select id="lapCount"></select></label>
     <label>Rival difficulty<select id="difficulty"><option value="rookie">Rookie</option><option value="sport">Sport</option><option value="expert">Expert</option></select></label>
     <label>City traffic<select id="trafficLevel"><option value="off">Off</option><option value="light">Light</option><option value="normal">Normal</option><option value="busy">Busy</option></select></label>

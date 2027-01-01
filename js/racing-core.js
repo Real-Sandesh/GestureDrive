@@ -87,22 +87,42 @@ const layouts = {
   circuit: [
     [[0,0],[0,1],[1,1],[1,2],[-1,2],[-1,-1],[0,-1],[0,0]],
     [[0,0],[0,2],[2,2],[2,4],[-2,4],[-2,1],[-3,1],[-3,-2],[0,-2],[0,0]],
-    [[0,0],[0,3],[3,3],[3,1],[5,1],[5,5],[-1,5],[-1,4],[-4,4],[-4,0],[-2,0],[-2,-3],[0,-3],[0,0]]
+    [[0,0],[0,3],[3,3],[3,1],[5,1],[5,5],[-1,5],[-1,4],[-4,4],[-4,0],[-2,0],[-2,-3],[0,-3],[0,0]],
+    [[0,0],[0,2],[-1,2],[-1,3],[-3,3],[-3,1],[-2,1],[-2,-1],[0,-1],[0,0]],
+    [[0,0],[0,5],[-2,5],[-2,3],[-4,3],[-4,6],[-6,6],[-6,-2],[-3,-2],[-3,-4],[0,-4],[0,0]],
+    [[0,0],[0,2],[2,2],[2,4],[4,4],[4,6],[6,6],[6,3],[8,3],[8,-3],[5,-3],[5,-1],[3,-1],[3,-5],[0,-5],[0,0]],
+    [[0,0],[0,6],[4,6],[4,4],[8,4],[8,9],[-5,9],[-5,5],[-8,5],[-8,-4],[-4,-4],[-4,-7],[3,-7],[3,-3],[0,-3],[0,0]]
   ],
   sprint: [
     [[0,-2],[0,0],[1,0],[1,1],[2,1],[2,3]],
     [[0,-2],[0,1],[2,1],[2,3],[-1,3],[-1,5],[3,5],[3,7]],
-    [[0,-2],[0,1],[-3,1],[-3,4],[1,4],[1,2],[4,2],[4,7],[0,7],[0,9],[5,9]]
+    [[0,-2],[0,1],[-3,1],[-3,4],[1,4],[1,2],[4,2],[4,7],[0,7],[0,9],[5,9]],
+    [[0,0],[-1,0],[-1,1],[-2,1],[-2,2],[-3,2],[-3,3],[-5,3],[-5,0]],
+    [[0,0],[0,-6],[-2,-6],[-2,-9],[-6,-9],[-6,-11],[-3,-11],[-3,-14],[-9,-14]],
+    [[0,0],[4,0],[4,-2],[7,-2],[7,2],[5,2],[5,5],[10,5],[10,0],[13,0],[13,6],[17,6]],
+    [[0,0],[0,7],[4,7],[4,4],[7,4],[7,11],[-3,11],[-3,8],[-6,8],[-6,16],[2,16],[2,14],[6,14],[6,21],[-2,21]]
   ],
   time: [
     [[0,0],[1,0],[1,1],[0,1],[0,0]],
     [[0,0],[2,0],[2,2],[1,2],[1,3],[-2,3],[-2,1],[0,1],[0,0]],
-    [[0,0],[3,0],[3,2],[5,2],[5,4],[2,4],[2,3],[0,3],[0,5],[-3,5],[-3,1],[0,1],[0,0]]
+    [[0,0],[3,0],[3,2],[5,2],[5,4],[2,4],[2,3],[0,3],[0,5],[-3,5],[-3,1],[0,1],[0,0]],
+    [[0,0],[0,-2],[1,-2],[1,-1],[2,-1],[2,-2],[3,-2],[3,0],[0,0]],
+    [[0,0],[-5,0],[-5,3],[-3,3],[-3,1],[-1,1],[-1,5],[2,5],[2,2],[0,2],[0,0]],
+    [[0,0],[0,4],[2,4],[2,1],[4,1],[4,4],[6,4],[6,-3],[4,-3],[4,-1],[2,-1],[2,-3],[0,-3],[0,0]],
+    [[0,0],[0,-6],[-4,-6],[-4,-2],[-7,-2],[-7,5],[-2,5],[-2,8],[6,8],[6,4],[3,4],[3,1],[8,1],[8,-5],[5,-5],[5,0],[0,0]]
   ]
 };
+// Preserve the original three save keys and per-course trial records.
+const courseIds = ['standard','long','endurance','technical','west','east','grand'];
+const courseNames = {
+  circuit:['Downtown GP','Market Loop','Skyline GP','Old Quarter','West Ring','East Steps','Grand Tour'],
+  sprint:['Coastal Dash','Uptown Run','Northbound','Switchback','South Express','East Crossing','Cross City'],
+  time:['Apex Attack','Clock Tower','Skyline Trial','Chicane Row','West Cut','Slalom Park','Outer Limits']
+};
+GDRacing.courses = Object.fromEntries(Object.entries(courseNames).map(([mode,names])=>
+  [mode,names.map((name,i)=>({name,id:courseIds[i],nodes:layouts[mode][i]}))]));
 GDRacing.makeTrack = function (mode, options = {}) {
-  const length = ['standard','long','endurance'].indexOf(options.length);
-  const nodes = layouts[mode][Math.max(0,length)];
+  const {nodes,name} = GDRacing.courses[mode][Math.max(0,courseIds.indexOf(options.length))];
   const laps = mode === 'circuit' ? Math.min(10,Math.max(1,Math.round(options.laps) || 2)) : 1;
   const checkpoints = [{x:nodes[0][0]*160,z:nodes[0][1]*160}];
   // Intermediate gates keep the next target within view on long straights.
@@ -113,7 +133,7 @@ GDRacing.makeTrack = function (mode, options = {}) {
       checkpoints.push({x:(x+Math.sign(dx)*j)*160,z:(z+Math.sign(dz)*j)*160});
     }
   }
-  const track = {mode, laps, checkpoints, name: {circuit:'Downtown GP',sprint:'Coastal Dash',time:'Apex Attack'}[mode]};
+  const track = {mode, laps, checkpoints, name};
   track.route = buildRoute(track);
   track.rewardCoins = Math.round([250,350,200][['circuit','sprint','time'].indexOf(mode)] *
     (checkpoints.length-1)*laps / ({circuit:20,sprint:7,time:4}[mode]));
@@ -666,6 +686,7 @@ GDRacing.startMode = function (modeKey, scene, playerCar, options = {}) {
   GDRacing.currentLap = 1;
   GDRacing.currentCheckpointIdx = 1;
   GDRacing.raceTime = 0;
+  GDRacing.lastNearMissTime = 0;
   GDRacing.playerPosition = 1;
   GDRacing.totalRacers = modeKey === 'time' ? 1 : 6;
 
@@ -795,14 +816,20 @@ GDRacing.finishRace = function (onFinishCallback) {
 
 /* ---------------------------------------------------------------- Near Miss Detection */
 GDRacing.checkNearMisses = function (car) {
-  const now = performance.now();
-  if (now - GDRacing.lastNearMissTime < 800) return;
-  if (Math.abs(car.speed) < 18) return;
-
+  // Award only after clearing a rival. Contact invalidates the entire pass.
+  const now = GDRacing.raceTime*1000;
   GDRacing.aiRacers.forEach(function (ai) {
     if (ai.finished) return;
-    const dist = Math.hypot(ai.x - car.x, ai.z - car.z);
-    if (dist > 2.6 && dist < 5.2) {
+    const dx = ai.x-car.x, dz = ai.z-car.z;
+    const dist = Math.hypot(dx,dz);
+    const ahead = dx*Math.sin(car.heading)+dz*Math.cos(car.heading);
+    if (dist>8) {
+      ai.approaching = ai.touched = false;
+    } else if (ahead>2 && dist<5.2 && car.speed>18) {
+      ai.approaching = true;
+    } else if (ai.approaching && ahead < -3) {
+      ai.approaching = false;
+      if (ai.touched || car.speed<18 || car.airborne || now-GDRacing.lastNearMissTime<800) return;
       GDRacing.lastNearMissTime = now;
       GDRacing.addNitro(18);
       GDRacing.showStuntToast('NEAR MISS +150', 'boost');
@@ -823,6 +850,7 @@ GDRacing.showRaceHUD = function () {
   document.getElementById('hudRankTotal').textContent = ' / ' + race.totalRacers;
   document.getElementById('lapLabel').textContent = circuit ? 'Lap' : 'Gate';
   document.getElementById('hudLapTotal').textContent = ' / ' + (circuit ? race.lapsTotal : gates);
+  document.getElementById('gateProgress').style.gap = gates>40 ? '1px' : gates>22 ? '2px' : '';
   document.getElementById('gateProgress').replaceChildren(...Array.from({length: gates}, () => document.createElement('i')));
   hud.style.display = 'flex';
 };

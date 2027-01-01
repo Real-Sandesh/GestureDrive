@@ -1324,9 +1324,10 @@ function collideTraffic() {
     const radius=(bike,dot)=>bike ? Math.hypot(.44,1.05*dot) : Math.hypot(.98,1.78*dot);
     const overlap=radius(cur.def.type==='bike',along)+radius(t.def?.type==='bike',other)-d;
     if (overlap<=0) continue;
+    if (!free) t.touched=true;
     car.x+=nx*overlap; car.z+=nz*overlap;
     const closing=t.speed*other-car.speed*along;
-    if (closing<=0) continue;
+    if (closing<=0) { impact=Math.max(impact,collide()); continue; }
     const impulse=closing*(.62-.15*cur.phys.tough);
     car.speed+=impulse*along;
     const lateral=nx*Math.cos(travel)-nz*Math.sin(travel);
@@ -1339,7 +1340,7 @@ function collideTraffic() {
     recordContact(nx,nz,closing,Math.abs(along)<.55);
     impact=Math.max(impact,closing);
   }
-  return Math.max(impact,collide());
+  return impact ? Math.max(impact,collide()) : impact;
 }
 
 /* ================================================================== physics */
@@ -1605,8 +1606,8 @@ function handleImpact(impact, dt) {
   if (impact>11) {
     boost.t=0;
     GDRacing.nitro.stage='none';
-    GDRacing.drift.angle=0;
-    GDRacing.drift.isDrifting=false;
+    Object.assign(GDRacing.drift,{angle:0,release:0,duration:0,isDrifting:false});
+    GDRacing.driftScore=car.driftAngle=0;
   }
   if (impact>3 && crashCool<=0) {
     crashCool=.22;
@@ -2749,7 +2750,8 @@ modeBtns.forEach(function (btn) {
 // Event options are edited as a draft. Closing the dialog never mutates
 // the running race, and changing its route requires an explicit restart.
 function eventOptions(mode) {
-  return {length:prefs.routes[mode] || 'standard', laps:prefs.laps, difficulty:prefs.difficulty};
+  const length = GDRacing.courses[mode]?.find(c=>c.id===prefs.routes[mode])?.id || 'standard';
+  return {length, laps:prefs.laps, difficulty:prefs.difficulty};
 }
 function km(metres) { return (metres/1000).toFixed(2) + ' km'; }
 function refreshEvents() {
@@ -2761,6 +2763,8 @@ function refreshEvents() {
       continue;
     }
     const options = eventOptions(mode), track = GDRacing.makeTrack(mode,options);
+    btn.querySelector('b').textContent = track.name;
+    if (mode===selectedMode) $('hudModeName').textContent=track.name.toUpperCase();
     const distance = km(track.route.length);
     if (mode === 'circuit') caption.textContent = 'Circuit · ' + track.laps + (track.laps===1?' lap':' laps') + ' · ' + distance + ' each';
     if (mode === 'sprint') caption.textContent = 'Sprint · ' + distance + ' · 5 rivals';
@@ -2808,6 +2812,11 @@ function previewEvent() {
     return;
   }
   const track = GDRacing.makeTrack(selectedMode,{length:$('courseLength').value,laps:+lapSelect.value});
+  $('setupTitle').textContent = track.name;
+  const turns = track.route.gates.filter(g=>g?.turn).length;
+  const profile = track.route.length>10000 ? 'Endurance' : track.route.length/turns<260 ? 'Technical' :
+    track.route.length/turns>470 ? 'High speed' : 'Mixed';
+  $('setupType').textContent = ({circuit:'Circuit',sprint:'Sprint',time:'Time trial'})[selectedMode]+' / '+profile;
   const points = track.route.line;
   const xs = track.checkpoints.map(p=>-p.x), zs=track.checkpoints.map(p=>-p.z);
   const cx = (Math.min(...xs)+Math.max(...xs))/2, cz = (Math.min(...zs)+Math.max(...zs))/2;
@@ -2823,7 +2832,7 @@ function previewEvent() {
   $('endDot').style.display = selectedMode === 'sprint' ? '' : 'none';
   $('eventDistance').textContent = km(track.route.length*track.laps);
   $('eventDetail').textContent = (selectedMode==='circuit' ? km(track.route.length)+' per lap · ' : '') +
-    (track.checkpoints.length-1)+' gates'+(track.laps>1?' per lap':'');
+    turns+' turns'+(track.laps>1?' per lap':'');
 }
 function showSetup() {
   const mode = selectedMode;
@@ -2833,7 +2842,14 @@ function showSetup() {
   lapSelect.parentElement.hidden = mode!=='circuit';
   $('difficulty').parentElement.hidden = mode==='time' || mode==='free';
   $('trafficLevel').parentElement.hidden = mode!=='free';
-  $('courseLength').value = eventOptions(mode).length;
+  const picker = $('courseLength');
+  picker.replaceChildren();
+  for (const course of GDRacing.courses[mode] || []) {
+    // Include length in the list so long routes are easy to compare.
+    if (!course.distance) course.distance = km(GDRacing.makeTrack(mode,{length:course.id}).route.length);
+    picker.add(new Option(course.name+'  /  '+course.distance,course.id));
+  }
+  picker.value = eventOptions(mode).length;
   lapSelect.value = prefs.laps;
   $('difficulty').value = prefs.difficulty;
   $('eventWeather').value = prefs.weather;

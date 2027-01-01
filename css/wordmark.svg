@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100" fill="#fffaf3" fill-rule="evenodd">
+  <title>Gesture Drive</title>
+  <defs>
+    <path id="e" d="M0 0H36V8H11V13H32V21H11V26H36V34H0Z"/>
+    <path id="r" d="M0 0H31L38 7V17L31 23L40 34H26L18 24H11V34H0ZM11 8V16H25L27 14V10L25 8Z"/>
+  </defs>
+  <g transform="translate(25 2) skewX(-13)">
+    <path d="M9 0H39V9H14L11 12V23L14 26H28V21H19V14H39V34H9L0 26V9Z"/>
+    <use href="#e" x="43"/>
+    <path d="M90 0H122V8H96L94 10V13H116L122 19V27L115 34H83V26H109L111 24V21H89L83 15V7Z"/>
+    <path d="M125 0H164V9H150V34H139V9H125ZM167 0H178V23L181 26H192L195 23V0H206V26L198 34H175L167 26Z"/>
+    <use href="#r" x="210"/><use href="#e" x="253"/>
+    <g transform="translate(0 40) scale(1.58 1.62)" fill="#ff985e">
+      <path d="M0 0H30L39 9V25L30 34H0ZM11 9V25H24L28 21V13L24 9Z"/>
+      <use href="#r" x="43"/>
+      <path d="M86 0H97V34H86ZM100 0H112L122 23L132 0H144L128 34H116Z"/>
+      <use href="#e" x="146"/>
+    </g>
+  </g>
+</svg>
