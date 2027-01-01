@@ -860,6 +860,34 @@ GDRacing.showResultsModal = function (res) {
   document.getElementById('resPos').parentElement.style.display = solo ? 'none' : '';
   if (solo) document.getElementById('resTitle').textContent = 'TIME TRIAL';
   document.getElementById('resBest').hidden = !solo;
+  document.getElementById('raceInfo').hidden = document.getElementById('driftMeter').hidden = true;
+  document.getElementById('resEvent').textContent = res.modeName;
+  const details = document.getElementById('resDetails');
+  details.replaceChildren();
+  function row(label, value, personal=false) {
+    const line = document.createElement('div');
+    line.classList.toggle('personal',personal);
+    const stat = document.createElement('b');
+    stat.textContent = value;
+    line.append(label,stat);
+    details.append(line);
+  }
+  const r = GDRacing;
+  if (solo) {
+    let previous = 0;
+    for (let i=1;i<=3;i++) {
+      const end = r.splits[Math.ceil(i*r.splits.length/3)-1];
+      row('Sector '+i,r.formatTime(end-previous));
+      previous = end;
+    }
+  } else {
+    if (r.currentMode==='circuit') row('Fastest lap',r.formatTime(Math.min(...r.lapTimes)));
+    const field = [...r.aiRacers].sort((a,b)=>a.finished && b.finished ?
+      a.finishTime-b.finishTime : b.progressScore-a.progressScore);
+    field.splice(res.position-1,0,null);
+    field.forEach((ai,i)=>row((i+1)+'   '+(ai ? ai.name : 'You'), !ai ? res.time :
+      ai.finished ? r.formatTime(ai.finishTime) : 'Racing', !ai));
+  }
   modal.style.display = 'flex';
 };
 

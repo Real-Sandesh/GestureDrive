@@ -542,3 +542,51 @@ body.lowfx #hud .frost { backdrop-filter:none; background-color:#101927ee }
   padding:7px 13px; white-space:nowrap; background:#101927ed; color:#ffb48b;
   border-radius:10px; font-weight:600;
 }
+
+/* Event setup and timing */
+.eventHeading,#eventForm header,#eventForm label:not([hidden]),.routePreview>div {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.eventHeading { margin:0 0 10px }
+.eventHeading h2 { flex:1; margin:0 }
+#menu #eventSetup,#cancelSetup {
+  border:1px solid #ffffff36; border-radius:12px; background:#ffffff0d;
+  padding:7px 12px; color:#fff; font:600 14px var(--ui); cursor:pointer;
+}
+#menu #eventSetup:hover,#cancelSetup:hover { background:#ffffff26 }
+#eventSetup span,#setupType,#resEvent { color:#ffad82 }
+#eventDialog,#raceResultsModal .modal-card {
+  --edge:#ffffff30; color:#fffaf4; width:min(460px,94vw); padding:clamp(14px,3vh,24px);
+  max-height:94dvh; overflow:auto; background-color:#101824ee; color-scheme:dark;
+}
+#eventDialog { margin:auto }
+#eventDialog::backdrop { background:#060b15a6; backdrop-filter:blur(5px) }
+#eventForm h2 { margin:3px 0 0; font:750 26px var(--display) }
+#setupType,#resEvent { font:700 12px var(--ui); text-transform:uppercase; letter-spacing:.12em }
+#cancelSetup { font-size:22px; line-height:1 }
+.routePreview { background:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px),#070f1a99; background-size:24px 24px; border-radius:16px; margin:16px 0 8px; padding:12px }
+#courseMap { display:block; width:100%; height:clamp(84px,18vh,150px); filter:drop-shadow(0 0 6px #68eddf44) }
+#eventDistance { font:700 19px var(--display) }
+#eventDetail,#eventNote { color:#cbd5e1; font:500 14px var(--ui); text-align:right }
+#eventForm label { padding:8px 0; border-bottom:1px solid #ffffff18; font:600 16px var(--ui) }
+#eventForm select { padding:8px; color:white; background:#263344; font:inherit; width:51%; border:1px solid var(--edge); border-radius:10px }
+#eventNote { text-align:left; margin:14px 0 }
+#applyEvent { width:100% }
+#raceInfo,#driftMeter { position:absolute; left:50%; transform:translateX(-50%); background:#0c1524d9; border-radius:12px; padding:6px 13px; font:600 15px var(--ui); white-space:nowrap; font-variant-numeric:tabular-nums }
+#raceInfo { top:calc(var(--inset) + 85px) }
+#driftMeter { bottom:calc(var(--inset) + 140px); min-width:128px; color:#ffad82 }
+#driftMeter b { float:right; color:white }
+#driftMeter i { display:block; margin:6px 0 2px; height:3px; background:#68eddf; transform-origin:left; transform:scaleX(var(--slip)) }
+#toasts { top:155px }
+#raceResultsModal h2 { font-size:28px; margin:8px 0 }
+#resPos { font-size:42px }
+#resDetails { margin:12px 0 18px }
+#resDetails div { display:flex; justify-content:space-between; padding:6px 10px; border-bottom:1px solid #ffffff15; font:600 15px var(--ui); font-variant-numeric:tabular-nums }
+#resDetails .personal { color:#82f4df; background:#5afee714; border-radius:8px }
+.res-actions .btn { padding:12px 14px }
+#impactFx { position:absolute; inset:0; opacity:0 }
+@media(max-width:850px) {
+  #raceInfo { top:129px; font-size:12px }
+  #toasts { top:162px }
+  .res-actions .btn { padding:10px; font-size:14px }
+}

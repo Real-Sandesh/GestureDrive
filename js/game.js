@@ -1232,7 +1232,12 @@ function tone(f1, f2, dur, vol, type) {
 function coinSound(pitch) { tone(880 * pitch, 880 * pitch, 0.09, 0.11, 'sine'); setTimeout(function () { tone(1320 * pitch, 1320 * pitch, 0.16, 0.11, 'sine'); }, 70); }
 function gemSound() { tone(1200, 1800, 0.2, 0.12, 'triangle'); setTimeout(function () { tone(1800, 2400, 0.25, 0.12, 'triangle'); }, 90); }
 function buySound() { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { tone(f, f, 0.22, 0.13, 'triangle'); }, i * 90); }); }
-function crashSound(impact) { const v = clamp(impact / 30, 0.25, 1); noiseBurst(0.4, 700, 'lowpass', 0.9 * v, 90); tone(110, 40, 0.3, 0.6 * v, 'sine'); }
+function crashSound(impact, scrape) {
+  const v = clamp(impact/32,.15,1);
+  noiseBurst(.12+v*.26, 580+v*420, 'lowpass', .7*v, 85);
+  tone(100+35*v, 36, .12+.17*v, .48*v, 'sine');
+  if (scrape || impact>12) noiseBurst(scrape ? .34:.13, 3100, 'bandpass', .21*v, 720);
+}
 function boostSound() { noiseBurst(0.9, 500, 'bandpass', 0.45, 3500); tone(300, 1000, 0.5, 0.08, 'sawtooth'); }
 function jumpSound() { tone(220, 660, 0.25, 0.18, 'sine'); }
 function updateAudio(input) {
@@ -1278,7 +1283,7 @@ function respawnTraffic(t) {
   t.axis = axis; t.dir = dir;
   if (axis === 'z') { const k = Math.round(car.x / CHUNK) + Math.floor(Math.random() * 3) - 1; t.x = k * CHUNK + off; t.z = car.z + ahead; t.heading = dir > 0 ? 0 : Math.PI; }
   else { const k = Math.round(car.z / CHUNK) + Math.floor(Math.random() * 3) - 1; t.z = k * CHUNK + off; t.x = car.x + ahead; t.heading = dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-  t.speed = 9 + Math.random() * 12;
+  t.speed = t.cruise = 9 + Math.random() * 12;
 }
 function syncTrafficCount() {
   const density = {off:0,light:.5,normal:1,busy:1.45}[prefs.traffic];
@@ -1295,6 +1300,7 @@ function updateTraffic(dt) {
   for (let i = 0; i < traffic.length; i++) {
     const t = traffic[i];
     t.mesh.visible = true;
+    t.speed += clamp(t.cruise-t.speed,-5*dt,3*dt);
     if (t.axis === 'z') t.z += t.dir * t.speed * dt; else t.x += t.dir * t.speed * dt;
     if (Math.hypot(t.x - car.x, t.z - car.z) > 330) respawnTraffic(t);
     t.mesh.position.set(t.x, 0, t.z); t.mesh.rotation.y = t.heading;
@@ -1303,17 +1309,37 @@ function updateTraffic(dt) {
   }
 }
 function collideTraffic() {
+  if (car.y>1.5) return 0;
+  const free = GDRacing.currentMode==='free';
+  const travel = car.heading+car.driftAngle;
   let impact = 0;
-  for (let i = 0; i < traffic.length; i++) {
-    const t = traffic[i], dx = car.x - t.x, dz = car.z - t.z, d = Math.hypot(dx, dz), minD = cur.phys.R + t.r;
-    if (d < minD && car.y < 1.5) {
-      const n = d < 1e-4 ? 1 : d, nx = d < 1e-4 ? 1 : dx / n, nz = d < 1e-4 ? 0 : dz / n;
-      car.x += nx * (minD - n); car.z += nz * (minD - n);
-      impact = Math.max(impact, resolveHit(nx, nz) + 3);
-      car.speed *= 1 - (1 - cur.phys.tough) * 0.3;
+  for (const t of free ? traffic : GDRacing.aiRacers) {
+    if (t.finished) continue;
+    const dx=car.x-t.x, dz=car.z-t.z, d=Math.hypot(dx,dz);
+    if (d>4.5) continue;
+    const nx=d ? dx/d : 1, nz=d ? dz/d : 0;
+    const along=nx*Math.sin(travel)+nz*Math.cos(travel);
+    const other=nx*Math.sin(t.heading)+nz*Math.cos(t.heading);
+    // Project each vehicle's footprint onto the contact normal.
+    const radius=(bike,dot)=>bike ? Math.hypot(.44,1.05*dot) : Math.hypot(.98,1.78*dot);
+    const overlap=radius(cur.def.type==='bike',along)+radius(t.def?.type==='bike',other)-d;
+    if (overlap<=0) continue;
+    car.x+=nx*overlap; car.z+=nz*overlap;
+    const closing=t.speed*other-car.speed*along;
+    if (closing<=0) continue;
+    const impulse=closing*(.62-.15*cur.phys.tough);
+    car.speed+=impulse*along;
+    const lateral=nx*Math.cos(travel)-nz*Math.sin(travel);
+    car.yawRate+=clamp(impulse*lateral*.045,-.55,.55);
+    t.speed=clamp(t.speed-(closing*1.08-impulse)*other,0,free?30:t.maxSpeed);
+    if (!free) {
+      const side=nx*Math.cos(t.heading)-nz*Math.sin(t.heading);
+      t.lane=clamp(t.lane-side*Math.min(.55,impulse*.04),-4,4);
     }
+    recordContact(nx,nz,closing,Math.abs(along)<.55);
+    impact=Math.max(impact,closing);
   }
-  return impact;
+  return Math.max(impact,collide());
 }
 
 /* ================================================================== physics */
@@ -1470,14 +1496,28 @@ function findEarliestHit(x0, z0, x1, z1) {
 // Speed response to a wall hit: only kills the velocity component pointing INTO the
 // surface, so a head-on hit stops the car hard but a glancing hit barely slows it down
 // at all - i.e. sliding along a wall instead of grinding to a halt against it.
+const contact = {strength:0, nx:0, nz:0, scrape:false};
+function recordContact(nx,nz,strength,scrape) {
+  if (strength>contact.strength) Object.assign(contact,{nx,nz,strength,scrape});
+}
 function resolveHit(nx, nz) {
-  const tough = cur.phys.tough, wallF = lerp(0.86, 0.95, tough), R = cur.phys.R;
-  const travel = car.heading + car.driftAngle;
-  const sgn = car.speed >= 0 ? 1 : -1, vheadx = Math.sin(travel) * sgn, vheadz = Math.cos(travel) * sgn;
-  const into = clamp(-(vheadx * nx + vheadz * nz), 0, 1);
-  const impact = Math.abs(car.speed) * into;
-  car.speed *= lerp(1, wallF, into);
-  if (impact > 5 && crashCool <= 0) sparksAt(car.x - nx * R, 0.7, car.z - nz * R, Math.round(6 + into * 8));
+  const travel=car.heading+car.driftAngle, sign=Math.sign(car.speed);
+  const vx=Math.sin(travel)*sign, vz=Math.cos(travel)*sign;
+  const into=clamp(-(vx*nx+vz*nz),0,1);
+  const impact=Math.abs(car.speed)*into;
+  if (!impact) return 0;
+  recordContact(nx,nz,impact,into<.55);
+  if (into>.88) {
+    car.speed=impact>5 ? -sign*Math.min(3,impact*.09) : 0;
+  } else {
+    // Keep the tangential component so a sideswipe can slide clear.
+    car.speed*=Math.sqrt(1-into*into)*(1-into*(.26-.12*cur.phys.tough));
+    const away=into+.012;
+    const direction=Math.atan2(sign*(vx+nx*away),sign*(vz+nz*away));
+    car.heading+=Math.atan2(Math.sin(direction-car.heading),Math.cos(direction-car.heading));
+  }
+  car.driftAngle=0;
+  car.yawRate*=.3;
   return impact;
 }
 function sweepAndResolve(dirx, dirz, stepLen) {
@@ -1527,12 +1567,10 @@ function moveCar(dt) {
   let impact = collide();
   const dist = Math.abs(car.speed) * dt;
   if (dist < 1e-6) return impact;
-  const stepLen = 1.2, n = Math.max(1, Math.ceil(dist / stepLen)), sub = dist / n;
-  const travel = car.heading + car.driftAngle;
-  const sgn = car.speed >= 0 ? 1 : -1, dirx = Math.sin(travel) * sgn, dirz = Math.cos(travel) * sgn;
-  for (let i = 0; i < n; i++) {
-    impact = Math.max(impact, sweepAndResolve(dirx, dirz, sub));
-    impact = Math.max(impact, collide());
+  const n = Math.max(1,Math.ceil(dist/1.2));
+  for (let i=0;i<n;i++) {
+    const travel=car.heading+car.driftAngle, sign=Math.sign(car.speed);
+    impact=Math.max(impact,sweepAndResolve(Math.sin(travel)*sign,Math.cos(travel)*sign,Math.abs(car.speed)*dt/n),collide());
   }
   return impact;
 }
@@ -1564,7 +1602,28 @@ function checkRamps(dt) {
 let crashCool = 0, shake = 0;
 function handleImpact(impact, dt) {
   crashCool -= dt; shake = Math.max(0, shake - dt * 2.5);
-  if (impact > 4 && crashCool <= 0) { crashCool = 0.35; shake = Math.min(1, impact / 25); crashSound(impact); }
+  if (impact>11) {
+    boost.t=0;
+    GDRacing.nitro.stage='none';
+    GDRacing.drift.angle=0;
+    GDRacing.drift.isDrifting=false;
+  }
+  if (impact>3 && crashCool<=0) {
+    crashCool=.22;
+    const power=Math.min(1,impact/32);
+    const {nx,nz,scrape}=contact;
+    crashSound(impact,scrape);
+    if (impact>5) sparksAt(car.x-nx*cur.phys.R,.48,car.z-nz*cur.phys.R,Math.round(4+16*power));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shake=power*.78;
+      const fx=$('impactFx');
+      const x=50+50*(nx*Math.cos(car.heading)-nz*Math.sin(car.heading));
+      const y=50+50*(nx*Math.sin(car.heading)+nz*Math.cos(car.heading));
+      fx.style.background='radial-gradient(ellipse at '+x+'% '+y+'%,#ffaf64,transparent 55%)';
+      fx.animate([{opacity:.32*power},{opacity:0}],{duration:310,easing:'ease-out'});
+    }
+  }
+  contact.strength=0;
 }
 
 /* --- coins, gems, combo --- */
@@ -1665,7 +1724,7 @@ function updateCoins(dt) {
   const on = combo.chain >= 5;
   if (hudLast.combo !== (on ? combo.mult + ':' + combo.chain : 0)) {
     hudLast.combo = on ? combo.mult + ':' + combo.chain : 0;
-    $('combo').classList.toggle('on', on); if (on) $('comboX').textContent = combo.mult + '\u00d7  ?  ' + combo.chain;
+    $('combo').classList.toggle('on', on); if (on) $('comboX').textContent = combo.mult + '\u00d7  ·  ' + combo.chain;
   }
   if (gainTimer > 0) { gainTimer -= dt; if (gainTimer <= 0) { gainSum = 0; $('coinGain').classList.remove('show'); } }
 }
@@ -2500,6 +2559,7 @@ function applyQuality(pref, initial) {
 
 /* ================================================================== the loop */
 function resetCar() {
+  shake=crashCool=contact.strength=0;
   const race = window.GDRacing;
   const inRace = race && race.route && race.raceState !== 'idle';
   const idx = inRace ? race.currentCheckpointIdx : 1;
@@ -2559,8 +2619,8 @@ function frame(now) {
         checkRamps(step);
         if (GDRacing.currentMode === 'free') {
           updateTraffic(step);
-          impact = Math.max(impact, collideTraffic());
         }
+        impact = Math.max(impact, collideTraffic());
         handleImpact(impact, step);
         updatePads(step);
       }
@@ -2584,7 +2644,7 @@ function frame(now) {
         const race = GDRacing, idx = race.currentCheckpointIdx;
         const pt = race.route.gates[idx];
         const bearing = car.heading - Math.atan2(pt.x - car.x, pt.z - car.z);
-        const offCourse = race.lastSide >= 0 || Math.cos(bearing) < -0.1;
+        const offCourse = (race.lastSide !== null && race.lastSide >= 0) || Math.cos(bearing) < -0.1;
         $('gateArrow').style.transform = 'rotate(' + bearing + 'rad)';
         $('gateArrow').classList.toggle('missed', offCourse);
         $('gateHelp').hidden = !offCourse;
@@ -2886,7 +2946,7 @@ function collisionSelfTest(opts) {
   const heights = opts.heights || [0, 3, 10, 40];
   const maxBuildings = opts.maxBuildings || 40;
   const steps = opts.steps || 60, simDt = opts.simDt || 0.05;
-  const saved = { x: car.x, z: car.z, y: car.y, vy: car.vy, heading: car.heading, speed: car.speed, steer: car.steer, airborne: car.airborne, air: car.air, trickSpin: car.trickSpin };
+  const saved = {...car}, savedContact = {...contact};
   const savedParticles = Q.particles; Q.particles = 0;
   const buildings = colliders.filter(function (c) { return c.hw !== undefined && !c.ramp; }).slice(0, maxBuildings);
   let tested = 0; const failures = [];
@@ -2912,7 +2972,7 @@ function collisionSelfTest(opts) {
       });
     }
   });
-  Object.assign(car, saved); Q.particles = savedParticles;
+  Object.assign(car, saved); Object.assign(contact,savedContact); Q.particles = savedParticles;
   const result = { tested: tested, buildingsTested: buildings.length, passed: failures.length === 0, failures: failures };
   console.log('[GestureDrive] collision self-test:', result.passed ? 'PASS' : 'FAIL', '(' + tested + ' scenarios across ' + buildings.length + ' buildings, ' + failures.length + ' failures)');
   if (failures.length) console.log(failures.slice(0, 10));
@@ -2935,7 +2995,8 @@ window.__gd = {
       stepCar(dt, inp);
       let impact = moveCar(dt);
       checkRamps(dt);
-      if (GDRacing.currentMode === 'free') { updateTraffic(dt); impact = Math.max(impact,collideTraffic()); }
+      if (GDRacing.currentMode === 'free') updateTraffic(dt);
+      impact = Math.max(impact,collideTraffic());
       handleImpact(impact, dt); updatePads(dt);
       log.push({ x: car.x, z: car.z, y: car.y, speed: car.speed, airborne: car.airborne, onRamp: !!car.onRamp });
     }
