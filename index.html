@@ -31,6 +31,8 @@
     <div><small><svg id="gateArrow" viewBox="0 0 20 20" aria-label="Gate direction"><path d="M10 0 19 19 10 15 1 19Z" fill="currentColor"/></svg>Next gate</small><strong id="hudCkptDist"></strong></div>
     <div id="gateProgress" aria-hidden="true"></div>
   </section>
+  <div id="raceInfo" hidden></div>
+  <div id="driftMeter" hidden><span>Drift</span><b id="driftPoints">0</b><i></i></div>
   <div id="gateHelp" hidden>Return to gate <kbd>R</kbd> Reset</div>
   <div id="raceCountdownBanner" style="display:none">3</div>
 
@@ -92,7 +94,9 @@
   <main class="hero">
     <h1>Gesture <span>Drive</span></h1>
     <section class="eventPanel frost" aria-label="Drive options">
-      <h2>Choose an event</h2>
+      <header class="eventHeading"><h2>Choose an event</h2>
+        <button id="eventSetup">Event settings <span aria-hidden="true">&#8599;</span></button>
+      </header>
       <div id="modeSelectRow">
         <button class="mode-btn on" aria-pressed="true" data-mode="circuit">
           <svg viewBox="0 0 48 32"><path d="M4 21 12 8Q14 5 18 5H39Q46 5 43 12L39 21Q36 27 30 23L24 19Q20 16 16 22L13 26Q4 32 4 21Z"/></svg>
@@ -156,6 +160,7 @@
       <h2 id="pauseTitle">Paused</h2>
       <p id="pauseEvent"></p>
       <button id="btnResume" class="btn primary">Resume <kbd>Esc</kbd></button>
+      <button id="pauseSetup">Event settings</button>
       <button id="btnRestartCar">Reset vehicle <kbd>R</kbd></button>
       <button id="btnGarageIn">Change vehicle <kbd>G</kbd></button>
       <button id="btnCalibFromSettings">Gesture setup</button>
@@ -185,10 +190,33 @@
   </div>
 </div>
 
+<dialog id="eventDialog" class="frost" aria-labelledby="setupTitle">
+  <form id="eventForm">
+    <header><div><small id="setupType"></small><h2 id="setupTitle"></h2></div>
+      <button type="button" id="cancelSetup" aria-label="Close event settings">&#215;</button>
+    </header>
+    <div class="routePreview">
+      <svg id="courseMap" viewBox="0 0 320 142" aria-label="Route preview">
+        <path id="previewLine" fill="none" stroke="#68eddf" stroke-width="4" stroke-linejoin="round"/>
+        <circle id="startDot" r="6" fill="#ff9967" stroke="#101725" stroke-width="2"/>
+        <circle id="endDot" r="5" fill="white" stroke="#101725" stroke-width="2"/>
+      </svg>
+      <div><strong id="eventDistance"></strong><span id="eventDetail"></span></div>
+    </div>
+    <label>Route length<select id="courseLength"><option value="standard">Standard</option><option value="long">Long</option><option value="endurance">Endurance</option></select></label>
+    <label>Circuit laps<select id="lapCount"></select></label>
+    <label>Rival difficulty<select id="difficulty"><option value="rookie">Rookie</option><option value="sport">Sport</option><option value="expert">Expert</option></select></label>
+    <label>City traffic<select id="trafficLevel"><option value="off">Off</option><option value="light">Light</option><option value="normal">Normal</option><option value="busy">Busy</option></select></label>
+    <label>Weather<select id="eventWeather"><option value="auto">Occasional rain</option><option value="dry">Dry</option><option value="rain">Rain</option></select></label>
+    <p id="eventNote"></p>
+    <button id="applyEvent" class="btn primary wide">Save settings</button>
+  </form>
+</dialog>
+
 <!-- ========================= RACE RESULTS MODAL ========================= -->
 <div id="raceResultsModal" class="modal-backdrop" style="display:none;">
-  <div class="modal-card glass">
-    <div class="modal-glow"></div>
+  <div class="modal-card frost">
+    <small id="resEvent"></small>
     <h2 id="resTitle" class="res-win">VICTORY!</h2>
     <div class="res-pos-row">
       <span id="resPos">1ST</span><small id="resTotal">/ 6</small>
@@ -198,6 +226,7 @@
       <div class="res-stat-item"><small>RACE TIME</small><b id="resTime">01:23.45</b></div>
       <div class="res-stat-item"><small>REWARD</small><b id="resCoins" class="coin-reward">+250</b></div>
     </div>
+    <div id="resDetails"></div>
     <div class="res-actions">
       <button id="btnRaceRetry" class="btn primary">Play Again</button>
       <button id="btnRaceGarage" class="btn ghost">Garage</button>

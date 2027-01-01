@@ -12,10 +12,10 @@ const SETTINGS = { maxSpeed: 42, acceleration: 16, brakePower: 38, turnSpeed: 1.
 const BASE_SETTINGS = { steerFullDeg: SETTINGS.steerFullDeg, turnSpeed: SETTINGS.turnSpeed, fingerRatio: SETTINGS.fingerRatio };
 
 const PREFS_KEY = 'gesturedrive_prefs_v1', SAVE_KEY = 'gesturedrive_save_v1';
-const prefs = { volume: 80, muted: false, steerSensitivity: 100, gestureSensitivity: 100, autoAccel: false, showCam: true, quality: 'auto', weather: 'auto', showFps: false, mapZoom: 1 };
+const prefs = { volume: 80, muted: false, steerSensitivity: 100, gestureSensitivity: 100, autoAccel: false, showCam: true, quality: 'auto', weather: 'auto', laps: 2, difficulty: 'sport', traffic: 'normal', routes: {}, showFps: false, mapZoom: 1 };
 const DEFAULT_PREFS = Object.assign({}, prefs);
 // Everything you earn or buy lives in this save object (localStorage).
-const save = { coins: 0, owned: ['comet'], selected: 'comet', paints: {}, bestSpeed: 0 };
+const save = { trials:{}, coins: 0, owned: ['comet'], selected: 'comet', paints: {}, bestSpeed: 0 };
 
 const $ = function (id) { return document.getElementById(id); };
 const clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
@@ -25,6 +25,8 @@ const keys = {};
 
 function loadPrefs() {
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
+  prefs.routes = Object.assign({},prefs.routes);
+  prefs.laps = clamp(Math.round(+prefs.laps) || 2,1,10);
   if (['auto', 'low', 'medium', 'high'].indexOf(prefs.quality) < 0) prefs.quality = 'auto';
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -35,7 +37,8 @@ function loadPrefs() {
       save.selected = s.selected || 'comet';
       save.paints = s.paints || {};
       save.bestSpeed = +s.bestSpeed || 0;
-      save.bestTrial = +s.bestTrial || 0;
+      save.trials = Object.assign({},s.trials);
+      if (!save.trials.standard && s.bestTrial) save.trials.standard = {time:s.bestTrial};
     }
   } catch (e) {}
 }
@@ -1278,7 +1281,8 @@ function respawnTraffic(t) {
   t.speed = 9 + Math.random() * 12;
 }
 function syncTrafficCount() {
-  const want = Q.trafficCars;
+  const density = {off:0,light:.5,normal:1,busy:1.45}[prefs.traffic];
+  const want = Math.round(Q.trafficCars * (density ?? 1));
   while (traffic.length < want) {
     const kinds = K.trafficKinds, mesh = K.makeTraffic(kinds[traffic.length % kinds.length], trafficColors[traffic.length % trafficColors.length]);
     scene.add(mesh);
@@ -1352,16 +1356,17 @@ function stepCar(dt, input) {
   }
   car.speed = clamp(car.speed, -10, Math.max(S.maxSpeed * 2, maxV));
   const speed = Math.abs(car.speed);
-  const turnIn = input.steer * car.steer < 0 ? 14 : input.steer ? 9 : 11;
+  const turnIn = input.steer * car.steer < 0 ? 13 : input.steer ? 8 : 12;
   car.steer += (input.steer-car.steer)*(1-Math.exp(-dt*turnIn));
   GDRacing.updateDrift(car,input,keys,dt,wet,bike);
   const grip = Math.min(1,speed/5) / (1 + speed/(.95*S.maxSpeed));
-  const corner = 1 + Math.min(.48,Math.abs(car.driftAngle)*1.25);
-  const yaw = -car.steer*S.turnSpeed*grip*corner*(handbrake ? 1.15 : 1)*
+  const counter = input.steer * car.driftAngle < -.035;
+  const corner = counter ? .72 : 1 + Math.min(.28,Math.abs(car.driftAngle)*.66);
+  const yaw = -car.steer*S.turnSpeed*grip*corner*(handbrake ? 1.1 : 1)*
     (car.airborne ? .16 : 1-.095*wet)*Math.sign(car.speed);
   car.yawRate += (yaw-car.yawRate)*(1-Math.exp(-dt*(bike ? 12 : 9)));
   car.heading += car.yawRate * dt;
-  car.speed *= Math.exp(-Math.abs(car.driftAngle)*dt*.24);
+  car.speed *= Math.exp(-Math.abs(car.driftAngle)*dt*.15);
   if (car.airborne) {
     car.vy -= S.gravity * dt; car.y += car.vy * dt; car.air += dt;
     car.trickSpin += Math.abs(car.steer) * dt * 40;
@@ -1660,7 +1665,7 @@ function updateCoins(dt) {
   const on = combo.chain >= 5;
   if (hudLast.combo !== (on ? combo.mult + ':' + combo.chain : 0)) {
     hudLast.combo = on ? combo.mult + ':' + combo.chain : 0;
-    $('combo').classList.toggle('on', on); if (on) $('comboX').textContent = combo.mult + '\u00d7  \u00b7  ' + combo.chain;
+    $('combo').classList.toggle('on', on); if (on) $('comboX').textContent = combo.mult + '\u00d7  ?  ' + combo.chain;
   }
   if (gainTimer > 0) { gainTimer -= dt; if (gainTimer <= 0) { gainSum = 0; $('coinGain').classList.remove('show'); } }
 }
@@ -1677,7 +1682,7 @@ function updatePads(dt) {
 
 /* ================================================================== camera */
 function placeCamera(snap, dt) {
-  const chase = car.heading + car.driftAngle*.72;
+  const chase = car.heading + car.driftAngle*.58;
   const fx = Math.sin(chase), fz = Math.cos(chase), cm = cur.def.cam;
   const back = cm.back + clamp(car.speed, 0, SETTINGS.maxSpeed) * 0.05 + boost.visual * 2;
   const tx = car.x - fx * back, tz = car.z - fz * back, ty = cm.up + car.y * 0.5, k = snap ? 1 : 1 - Math.pow(0.0001, dt);
@@ -2052,7 +2057,7 @@ function readInput(now) {
   if (keys.KeyW || keys.ArrowUp) gas = 1;
   if (keys.KeyS || keys.ArrowDown) brake = 1;
   const sliding = keys.Space && !brake && Math.abs(steer) > .15;
-  if (keys.Space && !brake && car.speed > 1) brake = sliding ? .23 : .74;
+  if (keys.Space && !brake && car.speed > 1) brake = sliding ? .155 : .74;
   if (brake && !sliding) gas = 0;
   if (prefs.autoAccel && !brake && car.speed < SETTINGS.maxSpeed * 0.72) gas = 1;
   return { steer: steer, gas: gas, brake: brake };
@@ -2066,6 +2071,7 @@ const hudLast = {};
 function hudText(id, v) { if (hudLast[id] !== v) { hudLast[id] = v; HUD[id].textContent = v; } }
 function hudOn(id, on) { if (hudLast[id] !== on) { hudLast[id] = on; HUD[id].classList.toggle('on', on); } }
 function updateHUD(input) {
+  updateEventInfo();
   const sp = Math.abs(car.speed);
   hudText('speed', Math.round(sp * 3.6));
   let gear = 0; while (gear < GEAR_TOP.length - 1 && sp > GEAR_TOP[gear]) gear++;
@@ -2398,7 +2404,7 @@ function garageFrame(now, dt) {
 
 /* ================================================================ keyboard */
 window.addEventListener('keydown', function (e) {
-  if ($('raceResultsModal').style.display === 'flex') return;
+  if ($('eventDialog').open || $('raceResultsModal').style.display === 'flex') return;
   if ($('calibModal').style.display === 'flex') {
     if (e.code === 'Escape') closeCalibration();
     return;
@@ -2505,7 +2511,7 @@ function resetCar() {
   if (race) {
     race.lastSide = null;
     race.driftScore = 0;
-    Object.assign(race.drift, {angle:0, duration:0, isDrifting:false});
+    Object.assign(race.drift, {angle:0, duration:0, release:0, isDrifting:false});
     Object.assign(race.nitro, {stage:'none', tierMultiplier:1, perfectWindow:0});
   }
   tracks.reset(false);
@@ -2562,12 +2568,15 @@ function frame(now) {
     }
     placeCamera(false, gdt); updateAudio(input);
     if (window.GDRacing) {
+      GDRacing.wet = weather.wet.value;
       GDRacing.updateRaceLoop(dt, car, function (reward, isWin) {
         silenceAudio();
         if (GDRacing.currentMode === 'time') {
-          const best = !save.bestTrial || GDRacing.raceTime < save.bestTrial;
-          if (best) save.bestTrial = GDRacing.raceTime;
-          $('resBest').textContent = (best ? 'New personal best  ' : 'Personal best  ') + GDRacing.formatTime(save.bestTrial);
+          const key = eventOptions('time').length;
+          const best = !save.trials[key] || GDRacing.raceTime < save.trials[key].time;
+          if (best) save.trials[key] = {time:GDRacing.raceTime,splits:GDRacing.splits.slice()};
+          $('resBest').textContent = (best ? 'New personal best  ' : 'Personal best  ') + GDRacing.formatTime(save.trials[key].time);
+          refreshEvents();
         }
         addCoins(reward, isWin ? 'Victory Reward' : 'Finish Reward');
       });
@@ -2643,7 +2652,11 @@ function startEvent() {
   tracks.reset(true);
   GDRacing.audioCtx = audio.ctx;
   GDRacing.output = audio.master;
-  GDRacing.startMode(window._selectedRaceMode || 'circuit', scene, car);
+  syncTrafficCount();
+  GDRacing.startMode(selectedMode, scene, car, eventOptions(selectedMode));
+  $('raceInfo').hidden = selectedMode === 'free';
+  $('gateHelp').hidden = $('driftMeter').hidden = true;
+  hudLast.info = null;
   traffic.forEach(t => { t.mesh.visible = GDRacing.currentMode === 'free'; });
   resetCar();
   activePads.forEach(p => { p.cool = 0; });
@@ -2666,11 +2679,128 @@ modeBtns.forEach(function (btn) {
     btn.classList.add('on');
     btn.setAttribute('aria-pressed', 'true');
     selectedMode = btn.dataset.mode || 'circuit';
+    refreshEvents();
     window._selectedRaceMode = selectedMode;
     const nameEl = $('hudModeName');
     if (nameEl) nameEl.textContent = btn.querySelector('b').textContent.toUpperCase();
   });
 });
+
+// Event options are edited as a draft. Closing the dialog never mutates
+// the running race, and changing its route requires an explicit restart.
+function eventOptions(mode) {
+  return {length:prefs.routes[mode] || 'standard', laps:prefs.laps, difficulty:prefs.difficulty};
+}
+function km(metres) { return (metres/1000).toFixed(2) + ' km'; }
+function refreshEvents() {
+  for (const btn of modeBtns) {
+    const mode = btn.dataset.mode;
+    const caption = btn.querySelector('small');
+    if (mode === 'free') {
+      caption.textContent = 'Open city · ' + (prefs.traffic === 'off' ? 'No traffic' : prefs.traffic + ' traffic');
+      continue;
+    }
+    const options = eventOptions(mode), track = GDRacing.makeTrack(mode,options);
+    const distance = km(track.route.length);
+    if (mode === 'circuit') caption.textContent = 'Circuit · ' + track.laps + (track.laps===1?' lap':' laps') + ' · ' + distance + ' each';
+    if (mode === 'sprint') caption.textContent = 'Sprint · ' + distance + ' · 5 rivals';
+    if (mode === 'time') {
+      const pb = save.trials[options.length];
+      caption.textContent = 'Time trial · ' + distance + (pb ? ' · '+GDRacing.formatTime(pb.time) : ' · Solo');
+    }
+  }
+}
+function updateEventInfo() {
+  const r = GDRacing;
+  const drifting = r.drift.isDrifting;
+  $('driftMeter').hidden = !drifting;
+  if (drifting) {
+    $('driftPoints').textContent = Math.round(r.driftScore);
+    $('driftMeter').style.setProperty('--slip',Math.min(1,Math.abs(car.driftAngle)*1.7));
+  }
+  if (!r.route || r.raceState === 'finished') return;
+  let info;
+  if (r.currentMode === 'time') {
+    const pb = save.trials[eventOptions('time').length];
+    const idx = r.splits.length-1;
+    if (pb && pb.splits && idx>=0) {
+      const delta = r.splits[idx]-pb.splits[idx];
+      info = 'Split  ' + (delta>0?'+':'') + delta.toFixed(2) + ' s';
+    } else info = pb ? 'Best  ' + r.formatTime(pb.time) : 'Set your first time';
+  } else {
+    const closest = r.aiRacers.filter(a=>!a.finished).reduce((best,a)=>
+      !best || Math.abs(a.progressScore-r.playerProgress)<Math.abs(best.progressScore-r.playerProgress) ? a : best,null);
+    const gap = closest && Math.round(closest.progressScore-r.playerProgress);
+    info = closest ? closest.name + '  ·  ' + Math.abs(gap) + (gap>0?' m ahead':' m behind') : 'Final stretch';
+    if (r.currentMode==='sprint') info = Math.min(99,Math.floor(100*r.playerProgress/r.route.length))+'%  ·  '+info;
+    if (r.lapTimes.length) info = 'Best lap  '+r.formatTime(Math.min(...r.lapTimes))+'  ·  '+info;
+  }
+  if (hudLast.info !== info) { $('raceInfo').textContent = info; hudLast.info = info; }
+}
+const dialog = $('eventDialog');
+const lapSelect = $('lapCount');
+for (let i=1; i<=10; i++) lapSelect.add(new Option(i + (i===1?' lap':' laps'),i));
+function previewEvent() {
+  if (selectedMode === 'free') {
+    $('courseMap').style.display = 'none';
+    $('eventDistance').textContent = 'Open city';
+    $('eventDetail').textContent = 'Collect coins and practice drifting';
+    return;
+  }
+  const track = GDRacing.makeTrack(selectedMode,{length:$('courseLength').value,laps:+lapSelect.value});
+  const points = track.route.line;
+  const xs = track.checkpoints.map(p=>-p.x), zs=track.checkpoints.map(p=>-p.z);
+  const cx = (Math.min(...xs)+Math.max(...xs))/2, cz = (Math.min(...zs)+Math.max(...zs))/2;
+  const scale = Math.min(284/(Math.max(...xs)-Math.min(...xs)),116/(Math.max(...zs)-Math.min(...zs)));
+  const xy = p => [160+(-p.x-cx)*scale,71+(-p.z-cz)*scale];
+  const path = points.filter((_,i)=>i%5===0 || i===points.length-1).map(p=>xy(p).map(v=>v.toFixed(1)).join(','));
+  $('courseMap').style.display = '';
+  $('previewLine').setAttribute('d','M'+path.join(' L'));
+  for (const [id,pt] of [['startDot',points[0]],['endDot',points[points.length-1]]]) {
+    const [x,y]=xy(pt);
+    $(id).setAttribute('cx',x); $(id).setAttribute('cy',y);
+  }
+  $('endDot').style.display = selectedMode === 'sprint' ? '' : 'none';
+  $('eventDistance').textContent = km(track.route.length*track.laps);
+  $('eventDetail').textContent = (selectedMode==='circuit' ? km(track.route.length)+' per lap · ' : '') +
+    (track.checkpoints.length-1)+' gates'+(track.laps>1?' per lap':'');
+}
+function showSetup() {
+  const mode = selectedMode;
+  $('setupTitle').textContent = document.querySelector('.mode-btn.on b').textContent;
+  $('setupType').textContent = {circuit:'Circuit',sprint:'Sprint',time:'Time trial',free:'Free drive'}[mode];
+  $('courseLength').parentElement.hidden = mode==='free';
+  lapSelect.parentElement.hidden = mode!=='circuit';
+  $('difficulty').parentElement.hidden = mode==='time' || mode==='free';
+  $('trafficLevel').parentElement.hidden = mode!=='free';
+  $('courseLength').value = eventOptions(mode).length;
+  lapSelect.value = prefs.laps;
+  $('difficulty').value = prefs.difficulty;
+  $('eventWeather').value = prefs.weather;
+  $('trafficLevel').value = prefs.traffic;
+  $('eventNote').textContent = state.playing ? 'Applying these settings restarts this event.' :
+    {circuit:'Cross the finish line to complete each lap.',sprint:'Race five drivers to the last gate.',time:'Each route has its own personal best.',free:'Hold Space while steering to start a drift.'}[mode];
+  $('applyEvent').textContent = state.playing ? 'Apply and restart' : 'Save settings';
+  previewEvent();
+  dialog.showModal();
+}
+$('eventSetup').onclick = $('pauseSetup').onclick = showSetup;
+$('cancelSetup').onclick = () => dialog.close();
+$('eventForm').onchange = previewEvent;
+$('eventForm').onsubmit = function (e) {
+  e.preventDefault();
+  if (selectedMode !== 'free') prefs.routes[selectedMode] = $('courseLength').value;
+  prefs.laps = +lapSelect.value;
+  prefs.difficulty = $('difficulty').value;
+  prefs.traffic = $('trafficLevel').value;
+  if (prefs.weather !== $('eventWeather').value) {
+    prefs.weather = $('eventWeather').value;
+    weather.setMode(prefs.weather);
+  }
+  savePrefs(); refreshEvents(); dialog.close();
+  if (state.playing) { closeSettings(); startEvent(); }
+};
+refreshEvents();
 
 function openCalibration() {
   $('calibModal').style.display = 'flex';

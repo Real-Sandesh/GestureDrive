@@ -81,53 +81,43 @@ const GDRacing = window.GDRacing = {
 /* ---------------------------------------------------------------- Tracks & Waypoints */
 // Built along the city road network (grid size CHUNK = 160, road width = 16)
 // Roads are centered on multiples of 160: x = 0, z = 0, x = 160, etc.
-GDRacing.tracks = {
-  circuit_downtown: {
-    name: 'Downtown GP',
-    mode: 'circuit',
-    laps: 2,
-    rewardCoins: 250,
-    checkpoints: [
-      { x: 0, z: 0, name: 'Start/Finish' },
-      { x: 0, z: 160, name: 'Turn 1' },
-      { x: 160, z: 160, name: 'Skyline Stretch' },
-      { x: 160, z: 320, name: 'Neon Underpass' },
-      { x: 0, z: 320, name: 'Harbor Bend' },
-      { x: -160, z: 320, name: 'Industrial Curve' },
-      { x: -160, z: 160, name: 'Metro Straight' },
-      { x: -160, z: 0, name: 'Final Hairpin' },
-      { x: 0, z: 0, name: 'Finish' }
-    ]
-  },
-  sprint_highway: {
-    name: 'Coastal Dash',
-    mode: 'sprint',
-    laps: 1,
-    rewardCoins: 350,
-    checkpoints: [
-      { x: 0, z: -320, name: 'Starting Gate' },
-      { x: 0, z: -160, name: 'Tunnel Exit' },
-      { x: 0, z: 0, name: 'City Center' },
-      { x: 160, z: 0, name: 'Bridge Approach' },
-      { x: 160, z: 160, name: 'Overpass Ramp' },
-      { x: 320, z: 160, name: 'Ocean Boulevard' },
-      { x: 320, z: 320, name: 'Palm Strip' },
-      { x: 320, z: 480, name: 'Finish Line' }
-    ]
-  },
-  time_attack: {
-    name: 'Apex Attack',
-    mode: 'time',
-    laps: 1,
-    rewardCoins: 200,
-    checkpoints: [
-      { x: 0, z: 0, name: 'Gate 1' },
-      { x: 160, z: 0, name: 'Gate 2' },
-      { x: 160, z: 160, name: 'Gate 3' },
-      { x: 0, z: 160, name: 'Gate 4' },
-      { x: 0, z: 0, name: 'Finish' }
-    ]
+// Coordinates are intersections on the 160 m street grid. Circuits finish
+// along their starting straight, so crossing a lap never snaps the steering.
+const layouts = {
+  circuit: [
+    [[0,0],[0,1],[1,1],[1,2],[-1,2],[-1,-1],[0,-1],[0,0]],
+    [[0,0],[0,2],[2,2],[2,4],[-2,4],[-2,1],[-3,1],[-3,-2],[0,-2],[0,0]],
+    [[0,0],[0,3],[3,3],[3,1],[5,1],[5,5],[-1,5],[-1,4],[-4,4],[-4,0],[-2,0],[-2,-3],[0,-3],[0,0]]
+  ],
+  sprint: [
+    [[0,-2],[0,0],[1,0],[1,1],[2,1],[2,3]],
+    [[0,-2],[0,1],[2,1],[2,3],[-1,3],[-1,5],[3,5],[3,7]],
+    [[0,-2],[0,1],[-3,1],[-3,4],[1,4],[1,2],[4,2],[4,7],[0,7],[0,9],[5,9]]
+  ],
+  time: [
+    [[0,0],[1,0],[1,1],[0,1],[0,0]],
+    [[0,0],[2,0],[2,2],[1,2],[1,3],[-2,3],[-2,1],[0,1],[0,0]],
+    [[0,0],[3,0],[3,2],[5,2],[5,4],[2,4],[2,3],[0,3],[0,5],[-3,5],[-3,1],[0,1],[0,0]]
+  ]
+};
+GDRacing.makeTrack = function (mode, options = {}) {
+  const length = ['standard','long','endurance'].indexOf(options.length);
+  const nodes = layouts[mode][Math.max(0,length)];
+  const laps = mode === 'circuit' ? Math.min(10,Math.max(1,Math.round(options.laps) || 2)) : 1;
+  const checkpoints = [{x:nodes[0][0]*160,z:nodes[0][1]*160}];
+  // Intermediate gates keep the next target within view on long straights.
+  for (let i=1;i<nodes.length;i++) {
+    const [x,z] = nodes[i-1], dx = nodes[i][0]-x, dz = nodes[i][1]-z;
+    const n = Math.abs(dx)+Math.abs(dz);
+    for (let j=1;j<=n;j++) {
+      checkpoints.push({x:(x+Math.sign(dx)*j)*160,z:(z+Math.sign(dz)*j)*160});
+    }
   }
+  const track = {mode, laps, checkpoints, name: {circuit:'Downtown GP',sprint:'Coastal Dash',time:'Apex Attack'}[mode]};
+  track.route = buildRoute(track);
+  track.rewardCoins = Math.round([250,350,200][['circuit','sprint','time'].indexOf(mode)] *
+    (checkpoints.length-1)*laps / ({circuit:20,sprint:7,time:4}[mode]));
+  return track;
 };
 
 /* ---------------------------------------------------------------- WebSocket Integration */
@@ -274,20 +264,23 @@ GDRacing.updateDrift = function (car, input, keys, dt, wet, bike) {
   const speed = Math.max(0,car.speed);
   const steer = car.steer;
   const lateral = Math.abs(steer) * speed;
-  const loaded = speed > (d.isDrifting ? 7 : 11) && !car.airborne;
-  const initiate = keys.Space || input.brake > .35 || lateral > 31 - wet*7;
-  const hold = d.isDrifting && input.gas && lateral > 13;
-  const sliding = loaded && Math.abs(steer) > .22 && (initiate || hold);
-  const maxAngle = bike ? .23 : .55;
-  const load = Math.min(1,speed / 24);
-  const amount = keys.Space ? 1 : input.brake ? .78 : .56;
-  const counter = d.angle * input.steer < -.025;
-  const target = sliding && !counter ? steer * maxAngle * load * amount * (1+.18*wet) : 0;
-  const response = counter ? 9 : sliding ? 5.4 : 4.6-wet*1.7;
+  const loaded = speed > (d.isDrifting ? 6 : 9) && !car.airborne;
+  // A short handbrake pull breaks rear grip. Carry the slide on throttle,
+  // then catch it by steering back into the direction of travel.
+  if (loaded && keys.Space && Math.abs(steer) > .12) d.release = .46;
+  else d.release = Math.max(0,(d.release || 0)-dt);
+  const counter = d.angle * input.steer < -.035;
+  const entry = d.release > 0 || (input.brake > .35 && lateral > 9);
+  const carry = d.isDrifting && input.gas > .2 && lateral > 5;
+  const sliding = loaded && !counter && (entry || carry || lateral > 36 - wet*8);
+  const maxAngle = bike ? .25 : .62;
+  const load = Math.min(1,speed / 19);
+  const amount = entry ? 1 : carry ? .76 : .42;
+  const target = sliding ? steer * maxAngle * load * amount * (1+.12*wet) : 0;
+  const response = !loaded ? 9 : counter ? 5.8 : sliding ? 4.6 : 3.7-wet*1.1;
   const delta = (target-d.angle) * (1-Math.exp(-dt*response));
-  // Never build slip faster than the vehicle actually rotates into the corner.
-  const limit = Math.abs(car.yawRate)*dt*.86;
-  d.angle += Math.abs(target) > Math.abs(d.angle) ? Math.max(-limit,Math.min(limit,delta)) : delta;
+  const limit = Math.abs(car.yawRate)*dt*.79;
+  d.angle += Math.abs(target)>Math.abs(d.angle) ? Math.max(-limit,Math.min(limit,delta)) : delta;
   car.driftAngle = d.angle;
   const active = loaded && Math.abs(d.angle) > (bike ? .065 : .11);
   if (active) {
@@ -314,7 +307,12 @@ GDRacing.initAI = function (scene, track, count) {
   if (!track || !track.checkpoints || count <= 0) return;
 
   const defs = K.defs || [];
-  const aiNames = ['Viper', 'Apex', 'Phantom', 'Blaze', 'Pulse', 'Specter', 'Tornado'];
+  // Drivers trade straight-line speed for braking and cornering performance.
+  const drivers = [
+    ['Mira',1.01,1.09,1.04], ['Leon',1.05,.96,.91], ['Sora',.99,1.13,1.08],
+    ['Ravi',1.04,1.01,.97], ['Esme',1.02,1.06,1.01]
+  ];
+  const pace = {rookie:.82, sport:1, expert:1.14}[GDRacing.difficulty] || 1;
   const startP = track.checkpoints[0];
   const nextP = track.checkpoints[1];
   const dirX = nextP.x - startP.x;
@@ -324,6 +322,7 @@ GDRacing.initAI = function (scene, track, count) {
   for (let i = 0; i < count; i++) {
     // Pick different vehicles from roster
     const def = defs[(i + 1) % defs.length];
+    const [name, straight, corner, brakes] = drivers[i];
     const mesh = def.build({ lod: 0, paint: [0x2288ff, 0xff2244, 0x00cc66, 0xffaa00, 0xaa33ff][i % 5] });
     
     // Staggered grid starting positions behind player
@@ -342,7 +341,7 @@ GDRacing.initAI = function (scene, track, count) {
       lane: side,
       turnEnd: -Infinity,
 
-      name: aiNames[i % aiNames.length],
+      name, homeLane:side, passLane:0, passTime:0,
       mesh: mesh,
       def: def,
       x: startX,
@@ -355,10 +354,11 @@ GDRacing.initAI = function (scene, track, count) {
       laps: 1,
       finished: false,
       finishTime: 0,
-      maxSpeed: def.phys.maxSpeed * (0.92 + Math.random() * 0.12),
-      accel: def.phys.accel * (0.95 + Math.random() * 0.1),
-      turnSpeed: def.phys.turn * 1.1,
-      progressScore: 0
+      maxSpeed: (31 + def.phys.maxSpeed*.14) * straight * pace,
+      accel: (6 + def.phys.accel*.22)*pace,
+      cornerSpeed: 14.3*corner*pace,
+      braking: 16*brakes*pace,
+      progressScore: -row * 12
     });
   }
 };
@@ -411,19 +411,50 @@ function buildRoute(track) {
 GDRacing.updateAI = function (dt, track, playerCar) {
   const race = GDRacing, route = race.route;
   const gate = route.gates[race.currentCheckpointIdx];
-  const progress = (race.currentLap - 1) * route.length + gate.distance -
-    Math.hypot(gate.x - playerCar.x, gate.z - playerCar.z);
+  const lapBase = (race.currentLap-1)*route.length;
+  // Project onto the current sector only. A nearby parallel street must
+  // never advance the player past an uncollected checkpoint.
+  const start = race.currentCheckpointIdx === 1 ? 0 : route.gates[race.currentCheckpointIdx-1].distance;
+  let nearest = Infinity, progress = start;
+  for (let i=Math.floor(start); i<=Math.ceil(gate.distance); i++) {
+    const p = route.line[i];
+    const d = (p.x-playerCar.x)**2 + (p.z-playerCar.z)**2;
+    if (d < nearest) { nearest=d; progress=i; }
+  }
+  progress = Math.min(gate.distance,progress);
+  const tangent = route.at(progress);
+  const lane = (playerCar.x-tangent.x)*Math.cos(tangent.heading) - (playerCar.z-tangent.z)*Math.sin(tangent.heading);
+  progress += lapBase;
+  race.playerProgress = progress;
+  const field = race.aiRacers.filter(a=>!a.finished).map(a=>({id:a.id, lane:a.lane, progress:a.progressScore, speed:a.speed}));
+  if (nearest < 81) field.push({lane,progress,speed:Math.max(0,playerCar.speed)});
   let position = 1;
   for (const ai of race.aiRacers) {
     if (!ai.finished) {
       const target = route.gates[ai.targetCheckpoint];
       const remaining = target.distance - ai.distance;
-      const corner = target.turn || ai.distance < ai.turnEnd;
-      const limit = corner ? Math.sqrt(13 * 13 + 32 * Math.max(0, ai.distance < ai.turnEnd ? 0 : remaining)) : ai.maxSpeed;
-      const delta = Math.min(ai.maxSpeed, limit) - ai.speed;
-      const accel = Math.max(-18, Math.min(ai.accel * 0.74, delta / dt));
-      ai.speed += accel * dt;
-      ai.distance += ai.speed * dt;
+      const turning = ai.distance < ai.turnEnd;
+      const wet = race.wet || 0;
+      const braking = ai.braking*(1-wet*.2);
+      const apex = ai.cornerSpeed*(1-wet*.13);
+      const limit = turning ? apex : target.turn ? Math.sqrt(apex*apex + 2*braking*Math.max(0,remaining-3)) : ai.maxSpeed;
+      let desired = Math.min(ai.maxSpeed,limit);
+      const gap = other => other.progress-ai.progressScore;
+      const ahead = field.filter(o=>o.id!==ai.id && gap(o)>0 && gap(o)<34 && Math.abs(o.lane-ai.lane)<2.5)
+        .sort((a,b)=>gap(a)-gap(b))[0];
+      ai.passTime = Math.max(0,ai.passTime-dt);
+      const open = lane => !field.some(o=>o.id!==ai.id && Math.abs(o.lane-lane)<2.8 && gap(o)>-9 && gap(o)<17);
+      if (ahead && ahead.speed < desired && !turning && remaining>28 && ai.passTime===0) {
+        const alternate = ai.lane>0 ? -3.1 : 3.1;
+        if (open(alternate)) { ai.passLane=alternate; ai.passTime=2.5; }
+      }
+      if (ahead) desired = Math.min(desired, Math.max(0,ahead.speed+(gap(ahead)-8)*1.65));
+      const line = ai.passTime>0 ? ai.passLane : ai.homeLane*(turning ? .68 : .87);
+      if (open(line)) ai.lane += Math.max(-3.9*dt,Math.min(3.9*dt,line-ai.lane));
+      const delta = desired - ai.speed;
+      const accel = Math.max(-(ahead ? 30 : braking),Math.min(ai.accel,delta / dt));
+      ai.speed += accel*dt;
+      ai.distance += ai.speed*dt;
       if (ai.distance >= target.distance) {
         if (target.turn) ai.turnEnd = target.distance + 33;
         ai.targetCheckpoint++;
@@ -449,7 +480,7 @@ GDRacing.updateAI = function (dt, track, playerCar) {
       ai.mesh.rotation.y = p.heading;
       ai.mesh.visible = !ai.finished;
       if (Math.hypot(ai.x - playerCar.x, ai.z - playerCar.z) < 110) {
-        K.animateVehicle(ai.mesh, {speed: ai.speed, steer, accel, night: 0, brake: accel < -1, boost: 0, dt});
+        K.animateVehicle(ai.mesh, {speed: ai.speed, steer: Math.max(-1,Math.min(1,steer)), accel, night: race.night.value, brake: accel < -1, boost: 0, dt});
       }
     }
     ai.progressScore = (ai.laps - 1) * route.length + ai.distance;
@@ -517,7 +548,7 @@ function buildArrows(route) {
 GDRacing.night = {value:0};
 GDRacing.buildCheckpointMeshes = function (scene, track) {
   GDRacing.clearCheckpointMeshes(scene);
-  const route = GDRacing.route = buildRoute(track);
+  const route = GDRacing.route = track.route;
   const group = GDRacing.course = new T.Group();
   const arrows = buildArrows(route);
   group.add(arrows);
@@ -604,10 +635,15 @@ GDRacing.clearCheckpointMeshes = function (scene) {
   GDRacing.checkpointObjects = [];
 };
 
-GDRacing.startMode = function (modeKey, scene, playerCar) {
+GDRacing.startMode = function (modeKey, scene, playerCar, options = {}) {
   GDRacing.currentMode = modeKey;
+  GDRacing.difficulty = options.difficulty || 'sport';
+  GDRacing.lapTimes = [];
+  GDRacing.splits = [];
+  GDRacing.lapStart = 0;
+  GDRacing.playerProgress = 0;
   GDRacing.lastSide = null;
-  Object.assign(GDRacing.drift, {isDrifting:false, angle:0, duration:0});
+  Object.assign(GDRacing.drift, {isDrifting:false, angle:0, duration:0, release:0});
   playerCar.driftAngle = 0;
   GDRacing.nitro.meter = 75;
   GDRacing.nitro.stage = 'none';
@@ -624,9 +660,7 @@ GDRacing.startMode = function (modeKey, scene, playerCar) {
     return;
   }
 
-  const trackKey = (modeKey === 'sprint') ? 'sprint_highway' :
-                   (modeKey === 'time') ? 'time_attack' : 'circuit_downtown';
-  const track = GDRacing.tracks[trackKey];
+  const track = GDRacing.makeTrack(modeKey,options);
   GDRacing.activeTrack = track;
   GDRacing.lapsTotal = track.laps;
   GDRacing.currentLap = 1;
@@ -707,17 +741,20 @@ GDRacing.onCheckpointPassed = function (pt, onFinishCallback) {
   GDRacing.addNitro(15);
   if (GDRacing.currentCheckpointIdx < numPts - 1) GDRacing.showStuntToast('CHECKPOINT!', 'boost');
 
+  GDRacing.splits.push(GDRacing.raceTime);
   GDRacing.currentCheckpointIdx = (GDRacing.currentCheckpointIdx + 1) % numPts;
 
   // Completed a lap
   if (GDRacing.currentCheckpointIdx === 0) {
+    GDRacing.lapTimes.push(GDRacing.raceTime - GDRacing.lapStart);
+    GDRacing.lapStart = GDRacing.raceTime;
     if (GDRacing.currentLap === GDRacing.lapsTotal) {
       GDRacing.currentCheckpointIdx = numPts - 1;
       GDRacing.finishRace(onFinishCallback);
       return;
     } else {
       GDRacing.currentLap++;
-      GDRacing.showStuntToast('FINAL LAP!', 'cheat');
+      GDRacing.showStuntToast(GDRacing.currentLap === GDRacing.lapsTotal ? 'FINAL LAP!' : 'LAP ' + GDRacing.currentLap, 'cheat');
       GDRacing.currentCheckpointIdx = 1;
     }
   }
