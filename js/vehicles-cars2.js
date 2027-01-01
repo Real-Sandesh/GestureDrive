@@ -164,7 +164,7 @@ K.defs.push({
 K.defs.push({
   id: 'volt', name: 'Volt Aero', type: 'car', cls: 'Electric GT', price: 1900, defaultPaint: 0xeef1f5,
   blurb: 'Silent, smooth and instantly quick. Glass roof, full-width light bars and glowing blue sills.',
-  phys: { maxSpeed: 58, accel: 26, brake: 40, turn: 1.95, R: 1.75, jump: 1, tough: 0.65 },
+  phys: { maxSpeed: 55, accel: 23, brake: 40, turn: 1.95, R: 1.75, jump: 1, tough: 0.65 },
   sound: { kind: 'ev' }, cam: { back: 9.2, up: 4.3 },
   build: function (o) {
     return K.buildCar({
@@ -208,7 +208,7 @@ K.defs.push({
 K.defs.push({
   id: 'zephyr', name: 'Zephyr', type: 'car', cls: 'Roadster', price: 2600, defaultPaint: 0x0f7a55,
   blurb: 'Open-top sports car with chrome wheels and leather seats. Wind in your hair at 220 km/h.',
-  phys: { maxSpeed: 60, accel: 21, brake: 40, turn: 2.1, R: 1.7, jump: 1, tough: 0.6 },
+  phys: { maxSpeed: 57, accel: 21, brake: 40, turn: 2.1, R: 1.7, jump: 1, tough: 0.6 },
   sound: { kind: 'v6' }, cam: { back: 9, up: 4.2 },
   build: function (o) {
     return K.buildCar({
@@ -255,7 +255,7 @@ K.defs.push({
 K.defs.push({
   id: 'vanta', name: 'Vanta S1', type: 'car', cls: 'Supercar', price: 4200, defaultPaint: 0xffc21a,
   blurb: 'Mid-engine wedge with side intakes, a glass engine cover and a howling V10. Tops out at 245 km/h.',
-  phys: { maxSpeed: 68, accel: 26, brake: 46, turn: 2.05, R: 1.75, jump: 0.95, tough: 0.55 },
+  phys: { maxSpeed: 60, accel: 23, brake: 46, turn: 2.05, R: 1.75, jump: 0.95, tough: 0.55 },
   sound: { kind: 'v10' }, cam: { back: 9, up: 4.1 },
   build: function (o) {
     return K.buildCar({
@@ -305,7 +305,7 @@ K.defs.push({
 K.defs.push({
   id: 'spectre', name: 'Spectre X', type: 'car', cls: 'Hypercar', price: 8000, defaultPaint: 0x22262c,
   blurb: 'The fastest thing on four wheels: carbon everything, a swan-neck wing and red LED edges. 295 km/h.',
-  phys: { maxSpeed: 82, accel: 32, brake: 52, turn: 1.95, R: 1.8, jump: 0.9, tough: 0.5 },
+  phys: { maxSpeed: 65, accel: 26, brake: 52, turn: 1.95, R: 1.8, jump: 0.9, tough: 0.5 },
   sound: { kind: 'v12' }, cam: { back: 9.6, up: 4.1 },
   build: function (o) {
     return K.buildCar({

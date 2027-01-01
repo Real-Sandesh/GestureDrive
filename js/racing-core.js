@@ -279,7 +279,7 @@ GDRacing.updateNitro = function (dt) {
 /* ---------------------------------------------------------------- Drift Physics */
 // The body yaws first. The rear tires regain lateral grip gradually, so
 // countersteering can arrest a slide without snapping the car straight.
-GDRacing.updateDrift = function (car, input, keys, dt, wet, bike) {
+GDRacing.updateDrift = function (car, input, handbrake, dt, wet, bike) {
   const d = GDRacing.drift;
   const speed = Math.max(0,car.speed);
   const steer = car.steer;
@@ -287,7 +287,7 @@ GDRacing.updateDrift = function (car, input, keys, dt, wet, bike) {
   const loaded = speed > (d.isDrifting ? 6 : 9) && !car.airborne;
   // A short handbrake pull breaks rear grip. Carry the slide on throttle,
   // then catch it by steering back into the direction of travel.
-  if (loaded && keys.Space && Math.abs(steer) > .12) d.release = .46;
+  if (loaded && handbrake && Math.abs(steer) > .12) d.release = .46;
   else d.release = Math.max(0,(d.release || 0)-dt);
   const counter = d.angle * input.steer < -.035;
   const entry = d.release > 0 || (input.brake > .35 && lateral > 9);

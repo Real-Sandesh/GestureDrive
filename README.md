@@ -25,11 +25,24 @@ personal bests and checkpoint splits separately for each course.
 
 Choose Rookie, Sport or Expert rivals for races. Free Drive offers traffic
 density controls. Weather is available in every mode. During a drive, press
-**Esc** to open Event settings. Applying changes there restarts the event.
+**Esc** and choose **Event settings**. Applying changes there restarts the event.
 
 Follow the cyan arrows and cross each gate in order. Press **R** to recover
 at the last checkpoint. To drift, turn at speed and tap **Space**, then hold
 the throttle to carry the slide. Countersteer to straighten out.
+
+## Phones and tablets
+
+Open the game in a WebGL-capable browser and choose **Touch drive**.
+Use your left thumb to steer and your right thumb for gas, brake, drift
+and nitro. Hold Brake at a stop to reverse. Hold Drift while steering
+at speed, then steer back to catch the slide. Tap the minimap to zoom.
+The round arrow resets the vehicle and the gear opens the pause menu.
+
+Tap the screen icon next to **Event settings**, or choose **Orientation**
+when paused. Landscape leaves more space for the road. If your browser
+does not allow orientation locking, enable device auto-rotate and turn
+the device. Auto graphics adjusts the render resolution on mobile.
 
 ## Technologies
 

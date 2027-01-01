@@ -184,7 +184,7 @@ K.defs.push({
 K.defs.push({
   id: 'blade', name: 'Blade 600', type: 'bike', cls: 'Sport bike', price: 900, defaultPaint: 0xd8232a,
   blurb: 'Full fairing, screaming inline-four, rider tucked behind the screen. Razor sharp in the bends.',
-  phys: { maxSpeed: 62, accel: 25, brake: 42, turn: 2.5, R: 1.15, jump: 0.9, tough: 0.55 },
+  phys: { maxSpeed: 58, accel: 23, brake: 42, turn: 2.5, R: 1.15, jump: 0.9, tough: 0.55 },
   sound: { kind: 'i4bike' }, cam: { back: 6.4, up: 3.05 },
   build: function (o) {
     return K.buildBike({
@@ -258,7 +258,7 @@ K.defs.push({
 K.defs.push({
   id: 'ghost', name: 'Ghost RR', type: 'bike', cls: 'Superbike', price: 3600, defaultPaint: 0x1c1f26,
   blurb: 'Carbon bodywork, winglets and a hair-raising top speed of 280 km/h. Not for the faint-hearted.',
-  phys: { maxSpeed: 78, accel: 31, brake: 48, turn: 2.35, R: 1.15, jump: 0.85, tough: 0.5 },
+  phys: { maxSpeed: 63, accel: 25, brake: 48, turn: 2.35, R: 1.15, jump: 0.85, tough: 0.5 },
   sound: { kind: 'sbk' }, cam: { back: 6.6, up: 3.1 },
   build: function (o) {
     return K.buildBike({

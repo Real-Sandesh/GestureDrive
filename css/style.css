@@ -591,3 +591,206 @@ body.lowfx #hud .frost { backdrop-filter:none; background-color:#101927ee }
 }
 
 #eventForm #courseLength { width:72%; max-width:265px }
+
+/* Two-thumb driving deck. The space between controls stays transparent. */
+#touchDrive { display:none }
+.touch #touchDrive {
+  display:block; --key:clamp(56px,min(17vw,14dvh),86px);
+  --base:max(14px,env(safe-area-inset-bottom));
+}
+.touch #hud { inset:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) }
+.touch #hud,.touch #game { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+.touch kbd,.touch .driveKeys,.touch .pedals,.touch #wheel { display:none }
+#touchDrive>div {
+  position:absolute; bottom:var(--base); display:grid;
+  grid-template-columns:repeat(2,var(--key)); gap:clamp(6px,1vw,12px);
+}
+.steering { left:var(--inset) }
+.throttle { right:var(--inset) }
+#touchDrive button,.touch #btnGear {
+  pointer-events:auto; touch-action:none; -webkit-tap-highlight-color:transparent;
+  color:#fff; font:750 clamp(14px,2vw,19px) var(--ui);
+  background:linear-gradient(150deg,#ffffff21,transparent),#0b162ad9;
+  border:1px solid #ffffff59; border-radius:22px;
+  box-shadow:0 4px 12px #08132444,inset 0 1px #ffffff30;
+  display:grid; place-items:center; padding:0; height:var(--key);
+}
+#touchDrive svg { width:54%; fill:none; stroke:currentColor; stroke-width:4; stroke-linecap:round; stroke-linejoin:round }
+#touchDrive .throttle button:nth-child(-n+2) { height:max(44px,calc(var(--key)*.72)); border-radius:16px }
+#touchDrive [data-drive=gas] { background:linear-gradient(#ffa56f,#fc8147); color:#29190f }
+#touchDrive [data-drive=nitro] { color:#8efff1; border-color:#8efff193 }
+#touchDrive [data-drive=brake] { color:#ffbeb5 }
+#touchDrive button.held,#touchDrive button:active { transform:scale(.94); background:#fff4e8; color:#112034 }
+.touch #btnGear,#touchDrive #recover {
+  position:absolute; top:calc(var(--inset) + 4px); bottom:auto; width:44px; height:44px; border-radius:15px;
+}
+.touch #btnGear { left:var(--inset); right:auto; font-size:22px }
+#touchDrive #recover { left:calc(var(--inset) + 50px); font-size:27px }
+.touch #hud #topLeft { top:calc(var(--inset) + 56px); max-width:none; padding:8px 12px }
+.touch .miniStats,.touch #hud #miniBtns { display:none }
+.touch #bottomCenter { bottom:max(12px,env(safe-area-inset-bottom)); gap:10px; padding:8px 12px }
+.touch #bottomLeft { bottom:32%; left:var(--inset) }
+.touch #gateHelp { bottom:30% }
+.touch #driftMeter { bottom:21% }
+.touch #gateHelp:not([hidden]) { z-index:1 }
+.calib-card { max-height:90dvh; overflow:auto }
+.calib-cam-wrap { max-width:100% }
+@media(max-width:900px) {
+  .gTop { gap:6px; padding: max(8px,env(safe-area-inset-top)) 10px 8px }
+  .gTop h2 { display:none }
+  .gTop .tabs button { padding:9px }
+  .gTop .walletPill,#gBack { padding:9px; font-size:14px }
+  #gList { bottom:max(8px,env(safe-area-inset-bottom)); height:146px }
+  #gDetail { max-height:43dvh; overflow:auto; bottom:calc(150px + max(8px,env(safe-area-inset-bottom))) }
+  #gDetail .paintRow { display:flex; margin:10px 0; gap:8px }
+  #dPaint { gap:6px }
+  #dPaint button { width:26px; height:26px }
+  #dBars .bar { grid-template-columns:68px 1fr }
+}
+@media(max-width:760px) {
+  #menu { padding-top:max(10px,env(safe-area-inset-top)); padding-bottom:max(22px,env(safe-area-inset-bottom)) }
+  #menu .menuTop { max-width:100%; flex-wrap:wrap; justify-content:center; flex-shrink:0 }
+  #menu .menuTop button { gap:5px; font-size:14px }
+  #menu .hero { flex-shrink:0 }
+  #menu .rideCard { flex-shrink:0 }
+  #settingsBox section { padding:16px }
+  #settingsBox .settingsRow { min-width:0; flex-wrap:wrap }
+  #settingsBox input[type=range] { min-width:64px }
+  .eventHeading h2 { font-size:11px; letter-spacing:.06em }
+  #menu #eventSetup { padding:8px; gap:4px }
+  .mode-btn small { font-size:14px }
+}
+@media(max-width:700px) {
+  .touch #hud #topLeft { top:var(--inset); left:calc(var(--inset) + 100px); max-width:calc(100% - var(--map) - 124px) }
+  .touch #hud .wallet { font-size:14px; gap:3px }
+  .touch #coinGain { position:absolute; top:100%; font-size:13px }
+  .touch #hud #raceModeHUD { top:64px; max-width:calc(100% - var(--map) - 20px) }
+  .touch #hud #raceModeHUD >div:not(#gateProgress) { padding:0 3px; min-width:0 }
+  .touch #hud #hudCkptDist { min-width:0 }
+  .touch #hud #hudModeName { font-size:0 }
+  .touch #hud #hudModeName:after { content:"Time"; font-size:10px }
+  .touch #hud #bottomCenter { width:auto; bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(56px,17vw,86px)*1.75 + 18px) }
+  .touch .gauges { width:92px }
+  .touch #driftMeter { bottom:37% }
+  .touch #gateHelp { bottom:43% }
+  .touch #hud #bottomLeft { bottom:46% }
+  .touch #raceInfo { left:10px; transform:none; font-size:12px }
+  .touch #hud #combo,.touch #hud #fpsBadge { top:145px; left:-100px; right:auto }
+  .touch #hud #combo.on + #fpsBadge { top:182px }
+}
+@media(max-width:1000px) and (orientation:landscape), (max-height:540px) and (orientation:landscape) {
+  .touch #hud { --map:clamp(74px,24vh,126px); --inset:8px }
+  .touch #hud #topLeft { left:8px; top:62px; padding:6px 8px }
+  .touch #hud #raceModeHUD { left:50%; top:8px; transform:translateX(-50%); width:auto; max-width:calc(100% - 222px); padding:6px 3px 14px }
+  .touch #hud #raceModeHUD >div:not(#gateProgress) { min-width:0; padding:0 7px; white-space:nowrap }
+  .touch #hud #raceModeHUD strong,.touch #hud #hudRaceTimer { font-size:15px; min-width:0 }
+  .touch #raceInfo { left:50%; transform:translateX(-50%); top:68px; font-size:12px }
+  .touch #toasts { top:96px }
+  .touch #hud #bottomCenter { bottom:max(8px,env(safe-area-inset-bottom)); width:auto; gap:6px; padding:6px 9px }
+  .touch #speedWrap { width:74px; gap:3px; align-items:center }
+  .touch #speed { font-size:23px }
+  .touch #gearBox { width:32px; padding:1px }
+  .touch #hud small { font-size:10px }
+  .touch .gauges { width:76px }
+  .touch #gateHelp,.touch #driftMeter { bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px); font-size:12px }
+  .touch #hud #combo,.touch #hud #fpsBadge { left:0; top:40px }
+  .touch #hud #bottomLeft { bottom:36% }
+  .touch #hud #camWrap { width:72px }
+  #garage .gTop { padding-inline:max(10px,env(safe-area-inset-left)); padding-block:6px }
+  #garage #gList,#garage #gDetail { top:60px; bottom:10px; height:auto; max-height:none; overflow:auto }
+  #garage #gList { left:max(8px,env(safe-area-inset-left)); right:auto; width:22%; display:block }
+  #garage .card { width:100%; margin-bottom:8px }
+  #garage #gDetail { left:auto; right:max(8px,env(safe-area-inset-right)); width:32%; padding:10px }
+  #garage #dBars { grid-template-columns:1fr }
+  #garage .paintRow { flex-wrap:wrap }
+  #garage #dAction { padding:10px }
+}
+@media(orientation:landscape) and (max-height:530px) {
+  #menu { --space:max(12px,env(safe-area-inset-left)); padding:10px var(--space); align-items:flex-start }
+  #menu .hero { margin:0; width:49% }
+  #menu .hero h1 { width:128px; margin:0 0 6px }
+  #menu .menuTop,#menu .rideCard { position:absolute; right:max(10px,env(safe-area-inset-right)); width:44% }
+  #menu .menuTop { top:8px; justify-content:center; flex-wrap:wrap }
+  #menu .menuTop button,#menu #btnChange { font-size:13px; padding:6px }
+  #menu .rideCard { bottom:8px; padding:9px }
+  #rideBars { display:none }
+  #rideName { font-size:15px }
+  .eventPanel { padding:8px }
+  .eventHeading { margin:0 0 4px }
+  .mode-btn { padding:4px 7px; gap:7px }
+  #menu .mode-btn svg { width:30px }
+  .mode-btn small { margin-top:0; font-size:12px }
+  #menu .actions { margin-top:6px; gap:5px }
+  #menu .actions button { font-size:14px; padding-block:10px }
+  #settingsBox { display:grid; grid-template-columns:38% 1fr }
+  #settingsBtns { display:flex }
+}
+#touchDrive [data-drive=horn] {
+  position:absolute; left:var(--inset); bottom:calc(var(--base) + var(--key) + 8px);
+  width:var(--key); height:max(44px,calc(var(--key)*.72)); border-radius:16px;
+}
+#touchDrive [data-drive=horn] svg { width:24px; stroke-width:2; fill:none }
+#menu #rotateHome,#settingsBtns #rotatePause { display:none }
+.touch #menu #rotateHome,.touch #settingsBtns #rotatePause { display:flex }
+.touch #menu #rotateHome { width:44px; min-height:38px; margin-left:auto; background:#ffffff14; border-radius:10px }
+#menu #rotateHome svg { width:24px; height:24px }
+#orientationDialog {
+  --edge:#ffffff36; width:min(400px,94vw); max-height:94dvh; margin:auto; padding:20px;
+  color:#fff; background-color:#101a2af5; overflow:auto;
+}
+#orientationDialog::backdrop { background:#061020a8 }
+#orientationDialog h2 { font:750 20px var(--display); margin:0 }
+#orientationDialog p { color:#cdd9e9; font-size:16px }
+.orientChoices { display:flex; gap:6px }
+.orientChoices button,#photoBar button {
+  font:600 16px var(--ui); flex:1; padding:10px; min-height:44px; border-radius:12px; background:#ffffff15;
+}
+.orientChoices button[aria-pressed=true] { color:#7efdee; background:#144548 }
+#photoBar button,.touch #photoTips { display:none }
+.touch #photoBar.on { pointer-events:auto; bottom:max(12px,env(safe-area-inset-bottom)); padding:6px; border-radius:16px }
+.touch #photoBar.on button { display:block; min-width:48px }
+@media(max-width:600px) {
+  .touch .eventHeading h2 { max-width:100px }
+  .touch .eventHeading h2:after { display:none }
+  .touch .eventHeading { gap:5px }
+  .touch #menu .eventHeading #eventSetup { min-height:38px }
+  .touch #menu .eventHeading h2 { font-size:10px }
+}
+@media(max-width:375px) {
+  .touch #menu .eventHeading h2 { display:none }
+  .touch #menu #rotateHome { margin:0 auto 0 0 }
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .touch #menu .eventHeading { gap:6px }
+  .touch #menu .eventHeading h2 { display:none }
+  .touch #menu #rotateHome { margin:0 auto 0 0 }
+}
+@media(max-width:480px) {
+  #garage #dPaint { gap:5px }
+  #garage .paintRow { flex-wrap:wrap }
+  #garage .paintRow>span { display:none }
+}
+
+@media (max-height:660px) and (orientation:portrait) {
+  .touch #hud #driftMeter { bottom:auto; top:29% }
+  .touch #hud #gateHelp { bottom:auto; top:36% }
+}
+@media (max-width:540px) and (orientation:landscape) {
+  .touch #hud #raceModeHUD >div:not(#gateProgress) { padding:0 3px }
+  .touch #hud #raceModeHUD strong,.touch #hud #hudRaceTimer { font-size:12px }
+  .touch #hud #bottomCenter { gap:4px; padding-inline:6px }
+  .touch #hud #speedWrap { width:56px }
+  .touch #hud .gauges { width:58px }
+}
+@media (min-width:701px) and (max-width:760px) {
+  .touch #hud #bottomCenter { gap:6px; padding-inline:8px }
+  .touch #speedWrap { width:94px }
+}
+@media (max-width:390px) {
+  #menu .menuTop button { padding-inline:6px }
+  .gTop .tabs button { padding-inline:7px }
+  .gTop .grow { display:none }
+  .gTop #gWallet { margin-left:auto }
+  .gTop { flex-wrap:wrap }
+  #settingsBtns button:not(.primary) { padding-inline:5px }
+}

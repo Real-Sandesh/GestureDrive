@@ -81,7 +81,19 @@
     <div id="gstatus">Camera off</div>
   </div>
 
-  <button id="btnGear" class="round" title="Settings (Esc)"><svg class="ic"><use href="#i-cog"/></svg></button>
+  <div id="touchDrive" role="group" aria-label="Driving controls">
+    <button data-drive="horn" aria-label="Horn"><svg viewBox="0 0 24 24"><use href="#i-sound"/></svg></button>
+    <div class="steering">
+      <button data-drive="left" aria-label="Steer left"><svg viewBox="0 0 32 32"><path d="M21 6 11 16l10 10"/></svg></button>
+      <button data-drive="right" aria-label="Steer right"><svg viewBox="0 0 32 32"><path d="M11 6 21 16 11 26"/></svg></button>
+    </div>
+    <div class="throttle">
+      <button data-drive="drift">Drift</button><button data-drive="nitro">Nitro</button>
+      <button data-drive="brake" aria-label="Brake or reverse">Brake</button><button data-drive="gas">Gas</button>
+    </div>
+    <button id="recover" aria-label="Reset vehicle" title="Reset vehicle">&#8634;</button>
+  </div>
+  <button id="btnGear" aria-label="Pause and settings" class="round" title="Settings (Esc)"><svg class="ic"><use href="#i-cog"/></svg></button>
 </div>
 
 <!-- =============================== MAIN MENU =============================== -->
@@ -95,6 +107,7 @@
     <h1><img src="css/wordmark.svg" alt="Gesture Drive" width="320" height="100"></h1>
     <section class="eventPanel frost" aria-label="Drive options">
       <header class="eventHeading"><h2>Choose an event</h2>
+        <button id="rotateHome" class="orientBtn" aria-label="Screen orientation"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M18 10v4M6 3q6-4 12 0M6 21q6 4 12 0"/></svg></button>
         <button id="eventSetup">Event settings <span aria-hidden="true">&#8599;</span></button>
       </header>
       <div id="modeSelectRow">
@@ -164,6 +177,8 @@
       <button id="btnRestartCar">Reset vehicle <kbd>R</kbd></button>
       <button id="btnGarageIn">Change vehicle <kbd>G</kbd></button>
       <button id="btnCalibFromSettings">Gesture setup</button>
+      <button id="rotatePause" class="orientBtn">Orientation</button>
+      <button id="openPhoto">Photo mode</button>
       <button id="btnFull">Fullscreen <kbd>F</kbd></button>
       <div class="driveKeys"><kbd>C</kbd>Camera <kbd>H</kbd>Horn <kbd>Z</kbd>Zoom</div>
       <button id="btnQuitMenu">Main menu</button>
@@ -264,7 +279,21 @@
 </div>
 
 <div id="toasts"></div>
-<div id="photoBar">📷 Photo mode <span class="sep">·</span> Drag to look around <span class="sep">·</span> Scroll to zoom <span class="sep">·</span> <kbd>S</kbd> Save <span class="sep">·</span> <kbd>P</kbd> / <kbd>Esc</kbd> Exit</div>
+<dialog id="orientationDialog" class="frost" aria-label="Screen orientation">
+  <h2>Screen orientation</h2>
+  <p>Landscape gives you more room to steer. Locking the screen may open fullscreen.</p>
+  <div class="orientChoices">
+    <button data-orient="landscape">Landscape</button>
+    <button data-orient="portrait">Portrait</button>
+    <button data-orient="auto">Auto</button>
+  </div>
+  <p id="orientStatus" role="status"></p>
+  <button id="closeOrient" class="btn primary wide">Done</button>
+</dialog>
+<div id="photoBar"><span id="photoTips">Drag to look around &middot; Scroll to zoom &middot; <kbd>S</kbd> Save &middot; <kbd>Esc</kbd> Exit</span>
+  <button id="zoomOut" aria-label="Zoom out">&minus;</button><button id="zoomIn" aria-label="Zoom in">+</button>
+  <button id="photoSave">Save</button><button id="photoExit">Exit</button>
+</div>
 
 <script src="js/vendor/three.min.js"></script>
 <script src="js/vehicle-kit.js"></script>

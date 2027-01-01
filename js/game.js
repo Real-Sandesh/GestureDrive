@@ -89,7 +89,28 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-function applyPixelRatio() { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatioCap)); }
+let renderScale=1, sampleTime=0, sampleFrames=0, fastWindows=0;
+function applyPixelRatio() {
+  const cap = isMobile && prefs.quality==='auto' ?
+    Math.min(1,Math.sqrt(1200000/(innerWidth*innerHeight))) : Q.pixelRatioCap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,cap)*renderScale);
+}
+// Adjust GPU load only after a sustained dip. Recovery is deliberately slower.
+function adaptResolution(elapsed) {
+  if (!isMobile || prefs.quality!=='auto' || elapsed>250 || document.hidden) return;
+  sampleTime+=elapsed;
+  sampleFrames++;
+  if (sampleTime<3000) return;
+  const fps=1000*sampleFrames/sampleTime;
+  sampleFrames=sampleTime=0;
+  fastWindows=fps>28 ? fastWindows+1 : 0;
+  const next=clamp(renderScale+(fps<24 ? -.1 : fastWindows>=4 ? .05 : 0),.7,1);
+  if (next===renderScale) return;
+  renderScale=next;
+  fastWindows=0;
+  applyPixelRatio();
+  resizeBloomTargets();
+}
 applyPixelRatio();
 
 const scene = new THREE.Scene();
@@ -117,7 +138,10 @@ function resize() {
   resizeBloomTargets();
   renderDirty = true;
 }
-window.addEventListener('resize', function () { resize(); });
+window.addEventListener('resize', function () {
+  if (isMobile && prefs.quality==='auto') applyPixelRatio();
+  resize();
+});
 
 /* ------------------------------------------------------------------ bloom */
 // Dependency-free 3-pass bloom: bright-pass threshold -> ping-pong gaussian blur
@@ -1263,7 +1287,7 @@ function updateAudio(input) {
   audio.rumble.f.frequency.setTargetAtTime(160+sp*4+wet*160,t,.14);
   audio.rain.g.gain.setTargetAtTime(.065*weather.rain.value,t,.25);
   audio.wind.g.gain.setTargetAtTime(Math.pow(sp / SETTINGS.maxSpeed, 2) * 0.09, t, 0.1);
-  audio.horn.gain.setTargetAtTime(keys.KeyH ? 0.05 : 0, t, 0.01);
+  audio.horn.gain.setTargetAtTime((keys.KeyH || touch.horn) ? 0.05 : 0, t, 0.01);
 }
 function silenceAudio() {
   if (!audio.ctx || !audio.eng) return;
@@ -1351,7 +1375,7 @@ function stepCar(dt, input) {
 
   const S = SETTINGS;
   const bike = cur.def.type === 'bike', wet = weather.wet.value;
-  const handbrake = keys.Space && car.speed > 4;
+  const handbrake = (keys.Space || touch.drift) && car.speed > 4;
   if (input.brake > 0) {
     boost.t = 0;
     GDRacing.nitro.stage = 'none';
@@ -1360,11 +1384,12 @@ function stepCar(dt, input) {
   const nitroActive = window.GDRacing && GDRacing.nitro.stage !== 'none';
   const nitroMult = nitroActive ? GDRacing.nitro.tierMultiplier : 1.0;
   const boosting = boost.t > 0 || nitroActive;
-  const maxV = S.maxSpeed * (boosting ? (1.18 * nitroMult) : 1);
+  // A stronger nitro tier still pulls harder, with diminishing top-speed gains.
+  const maxV = S.maxSpeed * (boosting ? 1.14 + .36*(nitroMult-1) : 1);
 
   if (input.gas > 0) {
     const room = 1 - clamp(car.speed / maxV, 0, 1);
-    car.speed += S.acceleration * (boosting ? (2.1 * nitroMult) : 1) * input.gas * room * dt;
+    car.speed += S.acceleration * (boosting ? (1.67 * nitroMult) : 1) * input.gas * room * dt;
   }
   if (input.brake > 0) {
     if (car.speed > 0.5) car.speed = Math.max(0, car.speed - S.brakePower * input.brake * (1-.22*wet) * dt);
@@ -1377,7 +1402,7 @@ function stepCar(dt, input) {
   }
   if (boosting) {
     if (boost.t > 0) boost.t -= dt;
-    car.speed = Math.max(car.speed, Math.min(maxV * 0.95, car.speed + 22 * nitroMult * dt));
+    car.speed = Math.max(car.speed, Math.min(maxV * 0.95, car.speed + 14 * nitroMult * dt));
   } else if (car.speed > S.maxSpeed) {
     car.speed = Math.max(S.maxSpeed, car.speed - 12 * dt);
   }
@@ -1385,7 +1410,7 @@ function stepCar(dt, input) {
   const speed = Math.abs(car.speed);
   const turnIn = input.steer * car.steer < 0 ? 13 : input.steer ? 8 : 12;
   car.steer += (input.steer-car.steer)*(1-Math.exp(-dt*turnIn));
-  GDRacing.updateDrift(car,input,keys,dt,wet,bike);
+  GDRacing.updateDrift(car,input,handbrake,dt,wet,bike);
   const grip = Math.min(1,speed/5) / (1 + speed/(.95*S.maxSpeed));
   const counter = input.steer * car.driftAngle < -.035;
   const corner = counter ? .72 : 1 + Math.min(.28,Math.abs(car.driftAngle)*.66);
@@ -1779,6 +1804,7 @@ const photo = { yaw: 0, pitch: 0.28, dist: 9, dragging: false, lastX: 0, lastY: 
 function enterPhotoMode() {
   if (!state.playing || state.garage || state.paused || state.photo) return;
   state.photo = true;
+  setViewShift(0,0);
   photo.yaw = car.heading + Math.PI; photo.pitch = 0.28; photo.dist = cur.def.cam.back + 4;
   $('hud').style.visibility = 'hidden'; $('bottomLeft').style.display = 'none';
   const bar = $('photoBar'); if (bar) bar.classList.add('on');
@@ -1808,6 +1834,7 @@ window.addEventListener('pointerup', function () { photo.dragging = false; });
 canvas.addEventListener('wheel', function (e) { if (!state.photo) return; e.preventDefault(); photo.dist = clamp(photo.dist + e.deltaY * 0.01, 3, 24); }, { passive: false });
 function savePhoto() {
   try {
+    renderer.render(scene,camera);
     const url = canvas.toDataURL('image/png');
     const a = document.createElement('a'); a.href = url; a.download = 'gesturedrive-' + Date.now() + '.png';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -1958,6 +1985,7 @@ function syncSettingsUI() {
 }
 function openSettings() {
   if (!state.playing || state.paused) return;
+  releaseControls();
   state.paused = true;
   $('pauseEvent').textContent = document.querySelector('.mode-btn.on b').textContent;
   silenceAudio();
@@ -2030,6 +2058,50 @@ $('fpsToggle').addEventListener('change', function () {
   savePrefs();
 });
 
+$('openPhoto').onclick=()=>{closeSettings();enterPhotoMode();};
+$('photoExit').onclick=exitPhotoMode;
+$('photoSave').onclick=savePhoto;
+$('zoomIn').onclick=()=>{photo.dist=Math.max(3,photo.dist-1.5);};
+$('zoomOut').onclick=()=>{photo.dist=Math.min(24,photo.dist+1.5);};
+
+const orientationDialog=$('orientationDialog');
+let lockedView='auto';
+function showOrientation() {
+  for (const button of orientationDialog.querySelectorAll('[data-orient]')) {
+    button.setAttribute('aria-pressed',button.dataset.orient===lockedView);
+  }
+  $('orientStatus').textContent='Current view: '+(innerWidth>innerHeight?'landscape':'portrait');
+}
+$('rotateHome').onclick=$('rotatePause').onclick=()=>{
+  showOrientation();
+  orientationDialog.showModal();
+};
+$('closeOrient').onclick=()=>orientationDialog.close();
+document.addEventListener('fullscreenchange',()=>{
+  if (!document.fullscreenElement) lockedView='auto';
+  if (orientationDialog.open) showOrientation();
+});
+for (const button of orientationDialog.querySelectorAll('[data-orient]')) {
+  button.onclick=async()=>{
+    const choice=button.dataset.orient;
+    const orientation=screen.orientation;
+    try {
+      if (choice==='auto') {
+        if (lockedView!=='auto') orientation?.unlock?.();
+      } else {
+        if (!orientation?.lock) throw Error('No orientation lock');
+        if (!document.fullscreenElement && document.fullscreenEnabled) await rootEl.requestFullscreen();
+        await orientation.lock(choice);
+      }
+      lockedView=choice;
+      showOrientation();
+      $('orientStatus').textContent=choice==='auto'?'Rotate your device to change the view.':'Locked to '+choice+'.';
+    } catch {
+      showOrientation();
+      $('orientStatus').textContent='This browser cannot lock the screen. Enable auto-rotate on your device and turn it to '+choice+'.';
+    }
+  };
+}
 const rootEl = document.documentElement;
 if (!rootEl.requestFullscreen) $('btnFull').style.display = 'none';   // e.g. iPhone Safari has no fullscreen API
 $('btnFull').addEventListener('click', function () {
@@ -2087,6 +2159,75 @@ window.addEventListener('pagehide', flushPrefs);
 
 
 /* =================================================================== input */
+function activateBoost() {
+  if (!state.playing || state.garage || state.paused || state.photo ||
+      ['countdown','finished'].includes(GDRacing.raceState)) return;
+  if (GDRacing.triggerNitro()) {
+    boost.cooldown=.25;
+    if (GDRacing.nitro.stage==='shockwave') shake=.62;
+  }
+}
+
+// Track fingers separately from keyboard keys. Losing capture releases only
+// that finger, even if another finger is still holding the same button.
+const fingers = new Map();
+const touch = {};
+function enableTouch() {
+  if (document.body.classList.contains('touch')) return;
+  document.body.classList.add('touch');
+  $('btnKey').textContent='Touch drive';
+  $('btnKey').classList.add('primary');
+  $('btnCam').classList.remove('primary');
+  $('gateHelp').textContent='Missed gate - tap reset';
+}
+if (isMobile || navigator.maxTouchPoints || matchMedia('(any-pointer: coarse)').matches) enableTouch();
+window.addEventListener('pointerdown',e=>{ if (e.pointerType==='touch') enableTouch(); },true);
+function syncFingers() {
+  for (const button of document.querySelectorAll('[data-drive]')) {
+    const held = Array.from(fingers.values()).includes(button);
+    button.classList.toggle('held',held);
+    touch[button.dataset.drive]=held;
+  }
+}
+function releaseControls() {
+  fingers.clear();
+  syncFingers();
+  for (const key of Object.keys(keys)) keys[key]=false;
+}
+for (const button of document.querySelectorAll('[data-drive]')) {
+  button.oncontextmenu=e=>e.preventDefault();
+  button.onpointerdown=e=>{
+    if (state.paused || !state.playing || state.photo || e.button!==0) return;
+    e.preventDefault();
+    try { button.setPointerCapture(e.pointerId); } catch { return; }
+    fingers.set(e.pointerId,button);
+    syncFingers();
+    if (button.dataset.drive==='nitro') activateBoost();
+  };
+  // A thumb can roll between the two steering keys or between gas and brake.
+  // Nitro and drift always require a deliberate press.
+  button.onpointermove=e=>{
+    if (!fingers.has(e.pointerId)) return;
+    const pair = ['left','right'].includes(button.dataset.drive) ? ['left','right'] : ['gas','brake'];
+    if (!pair.includes(button.dataset.drive)) return;
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-drive]');
+    if (target && pair.includes(target.dataset.drive) && fingers.get(e.pointerId)!==target) {
+      fingers.set(e.pointerId,target);
+      syncFingers();
+    }
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+    if (fingers.delete(e.pointerId)) syncFingers();
+  };
+}
+$('recover').onclick=()=>{releaseControls();resetCar();};
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden) return;
+  releaseControls();
+  if (isMobile && state.playing && !state.photo && !state.garage && GDRacing.raceState!=='finished') openSettings();
+});
+window.addEventListener('blur',releaseControls);
+
 function readInput(now) {
   updateGesture(now);
   let steer = gesture.on ? gesture.steer : 0;
@@ -2112,12 +2253,13 @@ function readInput(now) {
     needle.style.left = clamp(50 + steer * 46, 4, 96) + '%';
   }
 
-  const kl = keys.KeyA || keys.ArrowLeft, kr = keys.KeyD || keys.ArrowRight;
+  const kl = touch.left || keys.KeyA || keys.ArrowLeft, kr = touch.right || keys.KeyD || keys.ArrowRight;
   if (kl || kr) steer = (kr ? 1 : 0) - (kl ? 1 : 0);
-  if (keys.KeyW || keys.ArrowUp) gas = 1;
-  if (keys.KeyS || keys.ArrowDown) brake = 1;
-  const sliding = keys.Space && !brake && Math.abs(steer) > .15;
-  if (keys.Space && !brake && car.speed > 1) brake = sliding ? .155 : .74;
+  if (touch.gas || keys.KeyW || keys.ArrowUp) gas = 1;
+  if (touch.brake || keys.KeyS || keys.ArrowDown) brake = 1;
+  const sliding = (keys.Space || touch.drift) && !brake && Math.abs(steer) > .15;
+  if ((keys.Space || touch.drift) && !brake && car.speed > 1) brake = sliding ? .155 : .74;
+  if (sliding && touch.drift) gas = 1;
   if (brake && !sliding) gas = 0;
   if (prefs.autoAccel && !brake && car.speed < SETTINGS.maxSpeed * 0.72) gas = 1;
   return { steer: steer, gas: gas, brake: brake };
@@ -2343,7 +2485,7 @@ const hex6 = function (h) { return '#' + ('000000' + h.toString(16)).slice(-6); 
 
 function statNorm(def) {
   const p = def.phys;
-  return { speed: p.maxSpeed / 84, accel: p.accel / 33, handling: clamp((p.turn - 1.3) / 1.4, 0.1, 1) * 0.75 + clamp(1 - p.maxSpeed / 140, 0, 1) * 0.25, brake: p.brake / 54 };
+  return { speed: p.maxSpeed / 66, accel: p.accel / 27, handling: clamp((p.turn - 1.3) / 1.4, 0.1, 1) * 0.75 + clamp(1 - p.maxSpeed / 140, 0, 1) * 0.25, brake: p.brake / 54 };
 }
 function barsHTML(def, compact) {
   const n = statNorm(def), rows = [['Top speed', n.speed, Math.round(def.phys.maxSpeed * 3.6) + ' km/h'], ['Acceleration', n.accel, (n.accel * 10).toFixed(1)], ['Handling', n.handling, (n.handling * 10).toFixed(1)], ['Braking', n.brake, (n.brake * 10).toFixed(1)]];
@@ -2354,11 +2496,14 @@ function refreshRideCard() {
 }
 function applyGarageView() {
   const w = window.innerWidth, h = window.innerHeight, narrow = w < 900;
-  if (narrow) gCamera.setViewOffset(w, h, 0, h * 0.14, w, h); else gCamera.setViewOffset(w, h, 0, h * 0.05, w, h);
+  const sidePanels=w>h && (w<=1000 || h<=540);
+  const lift=sidePanels ? -.04 : narrow ? Math.min(.24,185/h) : .05;
+  gCamera.setViewOffset(w,h,sidePanels ? w*.05 : 0,h*lift,w,h);
+  if (gCache.obj) fitGarageCamera(gCache.obj.userData.dims);
   gCamera.aspect = w / h; gCamera.updateProjectionMatrix();
 }
 function fitGarageCamera(dims) {
-  const R = dims.L * 1.95 + 3.6;
+  const R = (dims.L * 1.95 + 3.6) * Math.max(1,.78*innerHeight/innerWidth);
   gCamera.position.set(0, dims.H * 1.0 + 1.6, R); gCamera.lookAt(0, dims.H * 0.32, 0);
 }
 function showInGarage(id) {
@@ -2464,7 +2609,7 @@ function garageFrame(now, dt) {
 
 /* ================================================================ keyboard */
 window.addEventListener('keydown', function (e) {
-  if ($('eventDialog').open || $('raceResultsModal').style.display === 'flex') return;
+  if ($('orientationDialog').open || $('eventDialog').open || $('raceResultsModal').style.display === 'flex') return;
   if ($('calibModal').style.display === 'flex') {
     if (e.code === 'Escape') closeCalibration();
     return;
@@ -2478,22 +2623,7 @@ window.addEventListener('keydown', function (e) {
   if (state.paused && e.target.matches?.('input, select') && (e.code.startsWith('Arrow') || e.code === 'Space')) return;
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].indexOf(e.code) >= 0) e.preventDefault();
-  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && state.playing && !state.garage && !state.paused && !state.photo && GDRacing.raceState !== 'countdown') {
-    if (window.GDRacing) {
-      const ok = GDRacing.triggerNitro();
-      if (ok) {
-        boost.cooldown = 0.25;
-        if (GDRacing.nitro.stage === 'shockwave') {
-          shake = 0.85;
-        }
-      }
-    } else if (boost.cooldown <= 0) {
-      boost.t = Math.max(boost.t, 2.0);
-      boost.cooldown = 0.35;
-      car.speed = Math.min(Math.max(car.speed, 10), SETTINGS.maxSpeed * 1.28);
-      boostSound();
-    }
-  }
+  if ((e.code==='ShiftLeft' || e.code==='ShiftRight') && !e.repeat) activateBoost();
   // Feed the cheat-code buffer before the single-letter hotkeys below: a letter that's
   // continuing an in-progress word match (buffer already non-empty) is claimed by the
   // cheat system so e.g. typing "SPECTRE" isn't derailed by the P hotkey partway
@@ -2518,9 +2648,7 @@ window.addEventListener('keydown', function (e) {
   if (e.code === 'KeyS' && state.photo) savePhoto();
   if (e.code === 'Escape') { if (state.photo) exitPhotoMode(); else if (state.garage) closeGarage(); else if (state.playing) { if (state.paused) closeSettings(); else openSettings(); } }
 });
-window.addEventListener('blur', function () {
-  Object.keys(keys).forEach(code => { keys[code] = false; });
-});
+
 window.addEventListener('keyup', function (e) { keys[e.code] = false; });
 $('btnSnd').addEventListener('click', function () { setMuted(!audio.muted); });
 $('btnQuitMenu').addEventListener('click', function () {
@@ -2541,6 +2669,8 @@ function updateQualityHint() {
   $('qualityHint').textContent = t;
 }
 function applyQuality(pref, initial) {
+  renderScale=1;
+  sampleTime=sampleFrames=fastWindows=0;
   prefs.quality = pref;
   const old = { treeMult: Q.treeMult, simpleBuildings: Q.simpleBuildings, simpleRamps: Q.simpleRamps, lamps: Q.lamps, phys: Q.phys, shadow: Q.shadow };
   Object.assign(Q, QUALITY[resolveQuality(pref)]); Q.antialias = rendererAA;
@@ -2587,11 +2717,13 @@ let timeScale = 1, pitchVisual = 0;
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (state.garage && isMobile && now-lastT<Q.frameIntervalMs-1.5) return;
   if (state.garage) { const gdt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now; garageFrame(now, gdt); return; }
   if (state.playing && (state.paused || GDRacing.raceState === 'finished')) { if (renderDirty) { renderDirty = false; renderer.render(scene, camera); } return; }
   const elapsed = now - lastT, interval = Q.frameIntervalMs;
   if (interval && elapsed < interval - 1.5) return;
   lastT = now;
+  if (state.playing && !state.photo) adaptResolution(elapsed);
   const dt = clamp(elapsed / 1000, 0.001, 0.08);
   const boosted = boost.t > 0 || GDRacing.nitro.stage !== 'none';
   boost.visual += ((boosted ? 1 : 0) - boost.visual) * Math.min(1, dt * (boosted ? 9 : 3.2));
@@ -2667,7 +2799,7 @@ function frame(now) {
     if (!Q.minimapIntervalMs || now - lastMinimap >= Q.minimapIntervalMs) { drawMinimap(dt); lastMinimap = now; }
   } else {
     menuT += dt; updateTraffic(dt); updateChunks(false);
-    const d = cur.obj.userData.dims, wide = window.innerWidth > 760;
+    const d = cur.obj.userData.dims, wide = window.innerWidth > 760 || (innerWidth>innerHeight && innerHeight<=530);
     const compact = window.innerWidth < 960;
     setViewShift(wide ? (compact ? 0.235 : 0.2) : 0, wide ? 0.045 : 0.26);
     const asp = window.innerWidth / window.innerHeight;
@@ -2678,7 +2810,11 @@ function frame(now) {
     camera.position.set(car.x + Math.sin(a) * R, d.H * 0.8 + 0.55 + Math.sin(menuT * 0.5) * 0.12, car.z + Math.cos(a) * R);
     camera.lookAt(car.x, d.H * 0.4, car.z);
   }
-  if (state.playing && !state.photo) setViewShift(0, 0);
+  if (state.playing && !state.photo) {
+    // In short portrait windows, lift the car above the instrument cluster.
+    setViewShift(0,isMobile && innerWidth<innerHeight && innerWidth<=700 ?
+      clamp((730-innerHeight)/1500,0,.105) : 0);
+  }
   updateParticles(dt);
 
   ground.position.x = Math.round(car.x / GRASS_TILE) * GRASS_TILE; ground.position.z = Math.round(car.z / GRASS_TILE) * GRASS_TILE;
@@ -2710,6 +2846,7 @@ function beginGame() {
 }
 
 function startEvent() {
+  releaseControls();
   tracks.reset(true);
   GDRacing.audioCtx = audio.ctx;
   GDRacing.output = audio.master;
@@ -2795,7 +2932,7 @@ function updateEventInfo() {
     const closest = r.aiRacers.filter(a=>!a.finished).reduce((best,a)=>
       !best || Math.abs(a.progressScore-r.playerProgress)<Math.abs(best.progressScore-r.playerProgress) ? a : best,null);
     const gap = closest && Math.round(closest.progressScore-r.playerProgress);
-    info = closest ? closest.name + '  ·  ' + Math.abs(gap) + (gap>0?' m ahead':' m behind') : 'Final stretch';
+    info = closest && !gap ? closest.name+' alongside' : closest ? closest.name + '  ·  ' + Math.abs(gap) + (gap>0?' m ahead':' m behind') : 'Final stretch';
     if (r.currentMode==='sprint') info = Math.min(99,Math.floor(100*r.playerProgress/r.route.length))+'%  ·  '+info;
     if (r.lapTimes.length) info = 'Best lap  '+r.formatTime(Math.min(...r.lapTimes))+'  ·  '+info;
   }
