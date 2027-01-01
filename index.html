@@ -24,6 +24,20 @@
 
 <!-- =============================== HUD =============================== -->
 <div id="hud">
+  <div id="cockpit" hidden aria-hidden="true">
+    <svg viewBox="0 0 400 400">
+      <circle cx="200" cy="200" r="179" fill="none" stroke="#0c1016" stroke-width="40"/>
+      <circle cx="200" cy="200" r="183" fill="none" stroke="#343942" stroke-width="24"/>
+      <circle cx="200" cy="200" r="176" fill="none" stroke="#171b22" stroke-width="22"/>
+      <path d="M192 2h16v37h-16z" fill="#ff985e"/>
+      <path d="M18 163H382L378 208 241 232 217 381H183L159 232 22 208Z" fill="#282d36" stroke="#080d13" stroke-width="6"/>
+      <circle cx="200" cy="200" r="65" fill="#141922" stroke="#666b72" stroke-width="4"/>
+      <path d="M177 212l14-25h12l-14 25zm19 0 14-25h12l-14 25z" fill="#ff985e"/>
+    </svg>
+  </div>
+  <button id="cycleView" class="round" aria-label="Switch driving camera" title="Switch driving camera (V)">
+    <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+  </button>
   <section id="raceModeHUD" class="frost" aria-label="Race progress" style="display:none">
     <div id="rankBlock"><small>Position</small><strong id="hudRankNum">1</strong><span id="hudRankTotal"></span></div>
     <div><small id="lapLabel">Lap</small><strong id="hudLapCur">1</strong><span id="hudLapTotal"></span></div>
@@ -192,6 +206,9 @@
       <div class="settingsRow"><label for="steerSlider">Steering</label><input type="range" id="steerSlider" min="50" max="200" value="100"><span class="val" id="steerVal">100%</span></div>
       <div class="settingsRow"><label for="gestureSlider">Gesture</label><input type="range" id="gestureSlider" min="50" max="200" value="100"><span class="val" id="gestureVal">100%</span></div>
       <h3>Gameplay</h3>
+      <div class="settingsRow"><label for="drivingView">Driving camera</label>
+        <select id="drivingView"><option value="chase">Chase</option><option value="close">Close chase</option><option value="driver">Driver</option><option value="hood">Hood</option><option value="front">Look back</option></select>
+      </div>
       <div class="settingsRow"><label for="autoToggleSettings">Auto-accelerate</label><input type="checkbox" id="autoToggleSettings"></div>
       <div class="settingsRow"><label for="camToggle">Show camera preview</label><input type="checkbox" id="camToggle" checked></div>
       <h3>Graphics</h3>

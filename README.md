@@ -31,6 +31,14 @@ Follow the cyan arrows and cross each gate in order. Press **R** to recover
 at the last checkpoint. To drift, turn at speed and tap **Space**, then hold
 the throttle to carry the slide. Countersteer to straighten out.
 
+## Driving cameras
+
+Press **V** or tap the camera button to cycle through Chase, Close chase,
+Driver, Hood and Look back. Driver puts you behind the wheel or at rider
+height on a bike. Look back faces the front of your vehicle and shows
+the road behind you. You can also select a view directly in the pause
+menu under **Driving camera**. Your choice is saved in this browser.
+
 ## Phones and tablets
 
 Open the game in a WebGL-capable browser and choose **Touch drive**.

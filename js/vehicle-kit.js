@@ -189,7 +189,9 @@ K.loft = function (stations, o) {
       let x = S.w * Math.sign(c) * Math.pow(Math.abs(c), ex);
       const y = (h / 2) * Math.sign(sn) * Math.pow(Math.abs(sn), ex);
       x *= 1 - (1 - tw) * (y / h + 0.5);
-      pos.push((S.x || 0) + x, ym + y, S.z);
+      // Raise only the outer fenders. Keep the center of a low hood flat.
+      const lift = S.shoulderLift ? S.shoulderLift*T.MathUtils.smoothstep(Math.abs(x)/S.w,.38,.78) : 0;
+      pos.push((S.x || 0) + x, ym + y + lift, S.z);
       uv.push(i / N, s / (n - 1));
     }
   }
@@ -494,6 +496,13 @@ K.wheel = function (o) {
   if (lod) for (let i = 0; i < 5; i++) {
     const g = new T.CylinderGeometry(hubR * 0.18, hubR * 0.18, 0.02, 6); g.rotateZ(Math.PI / 2); g.translate(xo + 0.02, hubR * 0.62, 0);
     g.applyMatrix4(new T.Matrix4().makeRotationX(i / 5 * Math.PI * 2)); trim.push(g);
+  }
+  if (lod) {
+    // Concentric machined edge and inset hub on cars and motorcycles.
+    const ring=new T.TorusGeometry(rr*.86,.004,5,seg);
+    ring.rotateY(Math.PI/2); ring.translate(hw*.94,0,0); trim.push(ring);
+    const cap=new T.CylinderGeometry(hubR*.4,hubR*.4,.012,12);
+    cap.rotateZ(Math.PI/2); cap.translate(xo+.021,0,0); trim.push(cap);
   }
   const rim = new T.Mesh(K.merge(parts), o.rimMat || M.alu);
   spin.add(rim);

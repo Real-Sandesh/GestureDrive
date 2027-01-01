@@ -794,3 +794,19 @@ body.lowfx #hud .frost { backdrop-filter:none; background-color:#101927ee }
   .gTop { flex-wrap:wrap }
   #settingsBtns button:not(.primary) { padding-inline:5px }
 }
+
+#cycleView { position:absolute; right:14px; bottom:70px; pointer-events:auto }
+#cycleView svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round }
+.touch #cycleView {
+  left:calc(var(--inset) + clamp(56px,min(17vw,14dvh),86px) + clamp(6px,1vw,12px));
+  bottom:calc(max(14px,env(safe-area-inset-bottom)) + clamp(56px,min(17vw,14dvh),86px) + 8px);
+  width:clamp(56px,min(17vw,14dvh),86px); height:max(44px,min(12.24vw,10.08dvh,62px));
+  border-radius:16px; background:#101b30dd; border:1px solid #ffffff59;
+}
+#cockpit { isolation:isolate; position:absolute; inset:0; overflow:hidden; pointer-events:none }
+#cockpit:before,#cockpit:after { content:""; position:absolute; bottom:-7%; left:-5%; width:110%; height:35%; border-radius:50% 50% 0 0; background:linear-gradient(#414852,#1b2029 9%,#0c1119 24%,#222732); border-top:3px solid #090d14 }
+#cockpit:after { bottom:-10%; left:23%; width:54%; background:#070e18; box-shadow:0 -4px 0 #343940 }
+#cockpit svg { position:absolute; width:min(55vw,54vh); bottom:0; translate:-50% 47%; left:50%; z-index:1 }
+@media(max-width:700px) {
+  body:not(.touch) #cycleView { bottom:145px }
+}

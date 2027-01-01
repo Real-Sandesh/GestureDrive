@@ -12,7 +12,7 @@ const SETTINGS = { maxSpeed: 42, acceleration: 16, brakePower: 38, turnSpeed: 1.
 const BASE_SETTINGS = { steerFullDeg: SETTINGS.steerFullDeg, turnSpeed: SETTINGS.turnSpeed, fingerRatio: SETTINGS.fingerRatio };
 
 const PREFS_KEY = 'gesturedrive_prefs_v1', SAVE_KEY = 'gesturedrive_save_v1';
-const prefs = { volume: 80, muted: false, steerSensitivity: 100, gestureSensitivity: 100, autoAccel: false, showCam: true, quality: 'auto', weather: 'auto', laps: 2, difficulty: 'sport', traffic: 'normal', routes: {}, showFps: false, mapZoom: 1 };
+const prefs = { drivingView:'chase', volume: 80, muted: false, steerSensitivity: 100, gestureSensitivity: 100, autoAccel: false, showCam: true, quality: 'auto', weather: 'auto', laps: 2, difficulty: 'sport', traffic: 'normal', routes: {}, showFps: false, mapZoom: 1 };
 const DEFAULT_PREFS = Object.assign({}, prefs);
 // Everything you earn or buy lives in this save object (localStorage).
 const save = { trials:{}, coins: 0, owned: ['comet'], selected: 'comet', paints: {}, bestSpeed: 0 };
@@ -1766,11 +1766,61 @@ function updatePads(dt) {
 }
 
 /* ================================================================== camera */
+const drivingView=$('drivingView');
+drivingView.value=prefs.drivingView;
+if (drivingView.selectedIndex<0) prefs.drivingView=drivingView.value='chase';
+function changeView() {
+  prefs.drivingView=drivingView.value;
+  savePrefs();
+  placeCamera(true,0);
+  renderDirty=true;
+}
+function cycleView() {
+  if (!state.playing || state.paused || state.garage || state.photo || GDRacing.raceState==='finished') return;
+  drivingView.selectedIndex=(drivingView.selectedIndex+1)%drivingView.options.length;
+  changeView();
+  toast(drivingView.selectedOptions[0].textContent);
+}
+$('cycleView').onclick=cycleView;
+drivingView.onchange=changeView;
+function setNearPlane(near) {
+  if (camera.near===near) return;
+  camera.near=near;
+  camera.updateProjectionMatrix();
+}
 function placeCamera(snap, dt) {
-  const chase = car.heading + car.driftAngle*.58;
-  const fx = Math.sin(chase), fz = Math.cos(chase), cm = cur.def.cam;
-  const back = cm.back + clamp(car.speed, 0, SETTINGS.maxSpeed) * 0.05 + boost.visual * 2;
-  const tx = car.x - fx * back, tz = car.z - fz * back, ty = cm.up + car.y * 0.5, k = snap ? 1 : 1 - Math.pow(0.0001, dt);
+  const mode=prefs.drivingView, bike=cur.def.type==='bike';
+  const driver=mode==='driver', hood=mode==='hood', mounted=driver||hood;
+  const front=mode==='front', close=mode==='close';
+  const cockpit=$('cockpit');
+  if (cockpit.hidden !== (!driver || bike)) cockpit.hidden=!driver||bike;
+  if (driver && !bike) cockpit.firstElementChild.style.transform='rotate('+(car.steer*76)+'deg)';
+  const chase=car.heading+car.driftAngle*(mounted ? .16:.58)+(front?Math.PI:0);
+  const fx=Math.sin(chase), fz=Math.cos(chase), cm=cur.def.cam;
+  const speedT=clamp(Math.abs(car.speed)/SETTINGS.maxSpeed,0,1.4);
+  if (mounted) {
+    const {dims,spec}=cur.obj.userData;
+    const eye=bike ? (driver?1.52:1.03) : driver ? Math.max(1.24,dims.H-.025) : Math.max(1.17,dims.H-.04);
+    const forward=bike ? (driver ? .38:.94) : driver ? .25:dims.L*.165;
+    const offset=driver&&!bike ? dims.W*.158 : 0;
+    // Clip the cabin glass behind the windshield edge, keeping the real hood.
+    const roof=spec?.cabin?.roof;
+    setNearPlane(driver && roof ? roof[roof.length-1][0]-.16 : bike ? .46:.19);
+    const y=car.y+eye+shake*.022;
+    camera.position.set(car.x+fx*forward+fz*offset,y,car.z+fz*forward-fx*offset);
+    camPos.copy(camera.position);
+    camLook.set(camPos.x+fx*16,y-(hood?2.1:1.0),camPos.z+fz*16);
+    camera.lookAt(camLook);
+    camera.rotateZ(-car.steer*(bike ? .105:.017)*Math.min(1,speedT*2));
+    const fov=(driver?78:72)+speedT*5+boost.visual*3;
+    if (Math.abs(camera.fov-fov)>.05) { camera.fov=fov; camera.updateProjectionMatrix(); }
+    return;
+  }
+  setNearPlane(.3);
+  const back=(close ? .62:front ? .84:1)*cm.back+Math.min(1,speedT)*(close?1:2)+boost.visual;
+  const tx=car.x-fx*back,tz=car.z-fz*back;
+  const ty=cm.up*(close ? .67:front ? .8:1)+car.y*(close ? .9:.5);
+  const k=snap?1:1-Math.pow(close ? .000001:.0001,dt);
   const kY = snap ? 1 : (car.airborne ? 1 - Math.pow(0.02, dt) : k); // gentler vertical follow in the air: less yo-yo over jumps
   camPos.x += (tx - camPos.x) * k; camPos.y += (ty - camPos.y) * kY; camPos.z += (tz - camPos.z) * k;
 
@@ -1788,10 +1838,10 @@ function placeCamera(snap, dt) {
   // the car is pointed right now. An eased/leaning look target was tried here and made
   // cornering feel disconnected and imprecise, so this stays an instant lookAt like before;
   // only the camera's own position (above) and its shake (below) are smoothed.
-  camLook.set(car.x + fx * 8, 1.8 + car.y * 0.6, car.z + fz * 8);
+  const ahead=front ? 3 : close ? 3 : 8;
+  camLook.set(car.x+fx*ahead,(close?1.35:1.8)+car.y*(close ? .87:.6),car.z+fz*ahead);
   camera.lookAt(camLook);
 
-  const speedT = clamp(Math.abs(car.speed) / SETTINGS.maxSpeed, 0, 1.4);
   const targetFov = 66 + speedT * 14 + boost.visual * 8;
   if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov += (targetFov - camera.fov) * (snap ? 1 : Math.min(1, dt * 4)); camera.updateProjectionMatrix(); }
 }
@@ -1803,6 +1853,7 @@ function placeCamera(snap, dt) {
 const photo = { yaw: 0, pitch: 0.28, dist: 9, dragging: false, lastX: 0, lastY: 0 };
 function enterPhotoMode() {
   if (!state.playing || state.garage || state.paused || state.photo) return;
+  setNearPlane(.3);
   state.photo = true;
   setViewShift(0,0);
   photo.yaw = car.heading + Math.PI; photo.pitch = 0.28; photo.dist = cur.def.cam.back + 4;
@@ -2112,6 +2163,7 @@ $('btnFull').addEventListener('click', function () {
 });
 
 $('btnDefaults').addEventListener('click', function () {
+  drivingView.value='chase'; changeView();
   applySteerSensitivity(DEFAULT_PREFS.steerSensitivity);
   applyGestureSensitivity(DEFAULT_PREFS.gestureSensitivity);
   setVolume(DEFAULT_PREFS.volume / 100);
@@ -2636,6 +2688,7 @@ window.addEventListener('keydown', function (e) {
   // and cancel that if the very next keystroke turns out to continue a cheat match.
   if (cheatClaimed && garageHotkeyTimer) { clearTimeout(garageHotkeyTimer); garageHotkeyTimer = null; }
   if (e.code === 'KeyR' && state.playing && !state.garage && !state.photo && !cheatClaimed) resetCar();
+  if (e.code==='KeyV' && !e.repeat && !cheatClaimed) cycleView();
   if (e.code === 'KeyM' && !cheatClaimed) setMuted(!audio.muted);
   if (e.code === 'KeyZ' && state.playing && !state.photo && !cheatClaimed) cycleZoom();
   if (e.code === 'KeyG' && state.playing && !state.garage && !state.photo && !cheatClaimed) {
@@ -2657,6 +2710,7 @@ $('btnQuitMenu').addEventListener('click', function () {
   GDRacing.startMode('free', scene, car);
   $('gateHelp').hidden = true;
   $('toasts').replaceChildren();
+  setNearPlane(.3);
   state.playing = false; $('hud').style.display = 'none'; $('menu').style.display = 'flex'; $('menuMsg').textContent = '';
   car.x = -4; car.z = 0; car.y = 0; car.vy = 0; car.speed = 0; car.heading = 0; car.steer = car.driftAngle = car.yawRate = 0; car.airborne = false; car.air = 0; car.trickSpin = 0; boost.t = 0; boost.cooldown = 0; sky.frozen = true; sky.t = 0.405; updateChunks(true); renderDirty = true;
 });
@@ -2812,7 +2866,7 @@ function frame(now) {
   }
   if (state.playing && !state.photo) {
     // In short portrait windows, lift the car above the instrument cluster.
-    setViewShift(0,isMobile && innerWidth<innerHeight && innerWidth<=700 ?
+    setViewShift(0,isMobile && ['chase','close','front'].includes(prefs.drivingView) && innerWidth<innerHeight && innerWidth<=700 ?
       clamp((730-innerHeight)/1500,0,.105) : 0);
   }
   updateParticles(dt);

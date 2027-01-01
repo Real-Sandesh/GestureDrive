@@ -50,9 +50,14 @@ K.buildCar = function (spec, opts) {
       const R = wl.r + gap, dz = z - wl.z;
       if (Math.abs(dz) <= R + 1e-6) y0 = Math.max(y0, wl.r + Math.sqrt(Math.max(0, R * R - dz * dz)));
     });
+    // Give low noses enough clearance above the tires. The shoulder widens
+    // over each axle and runs back into the narrower waist between them.
+    const flare = Math.max(...wheelList.map(w=>Math.exp(-(((z-w.z)/(w.r*1.38))**2))));
     const y1 = topF(z);
-    y0 = Math.min(y0, y1 - 0.07);
-    stations.push({ z: z, w: widF(z), y0: y0, y1: y1, pt: B.pt || 3.3, pb: B.pb || 6, tw: B.tw == null ? 0.94 : B.tw });
+    const shoulderLift=Math.max(0,y0+.085-y1);
+    y0-=shoulderLift;
+    stations.push({z,w:widF(z)+flare*.035,y0,y1,shoulderLift,pt:(B.pt||3.3)+.55,
+      pb:B.pb||6,tw:(B.tw==null ? .94:B.tw)-flare*.035});
   });
   const bodyGeo = K.loft(stations, { N: lod ? 42 : 18 });
   const body = new T.Mesh(bodyGeo, [paint, M.dark]);
@@ -64,7 +69,7 @@ K.buildCar = function (spec, opts) {
   wheelList.forEach(function (wl, i) {
     const wsp = i === 0 ? fw : rw, R = wl.r + gap;
     const inner = wsp.x - wsp.w / 2 - 0.01;
-    const wh = Math.max(0.1, wl.r * 2 + gap - base - 0.03);
+    const wh = Math.max(0.1,Math.min(wl.r*2+gap,topF(wl.z)-.09)-base-.03);
     st.add(K.box(inner * 2, wh, R * 1.9, M.black, 0, base + wh / 2 - 0.01, wl.z));
   });
 
@@ -145,13 +150,38 @@ K.buildCar = function (spec, opts) {
           const theta = Math.PI*j/18;
           const z = axle.z + (axle.r+gap)*Math.cos(theta);
           const y = axle.r + (axle.r+gap)*Math.sin(theta);
-          const point = new V3(side*(widF(z)-.014),y,z);
+          const point = new V3(side*(widF(z)+.012),y,z);
           if (previous) st.add(K.tube(previous,point,.017,M.rubber,6));
           previous = point;
         }
       }
       const a = rw.z+rw.r+gap, b = fw.z-fw.r-gap;
-      st.add(K.sidePatch(body,side,a,b,base+.055,base+.098,M.dark,{nu:18,nv:2,lift:.004}));
+      const truck=fw.r>.4, exotic=spec.dims.H<1.2;
+      const trim=truck ? M.alu : exotic ? M.carbon : M.gun;
+      st.add(K.sidePatch(body,side,a,b,base+.03,base+.116,trim,{nu:18,nv:2,lift:.009}));
+      // Swept crease and contrasting insert, clipped to the door skin.
+      const sill=(u,v)=>new V3(side*4,base+.115+.035*v+
+        (exotic ? .18:.055)*Math.pow(1-u,3),a+(b-a)*u);
+      st.add(K.patch(body,{nu:14,nv:1,origin:sill,dir:new V3(-side,0,0),mat:truck?M.black:M.alu,lift:.009}));
+      if (truck) {
+        st.add(K.box(.19,.07,b-a,M.gun,side*widF(0),base-.04,(a+b)/2));
+      } else {
+        const vent=(u,v)=>new V3(side*4,base+.18+v*(exotic ? .23:.13),
+          a+.08+u*(exotic ? .43:.22)+v*.11);
+        st.add(K.patch(body,{nu:5,nv:3,origin:vent,dir:new V3(-side,0,0),mat:M.black,lift:.008}));
+      }
+      // Short ribs in the lower rear valance.
+      for (const t of [.24,.46]) {
+        const fin=K.box(.024,.08,.29,M.dark,side*t*widF(0),base+.01,zmin+.15);
+        fin.rotation.x=.19;
+        st.add(fin);
+      }
+      if (cab) {
+        const nose=cab.roof[cab.roof.length-1][0];
+        const ridge=(u,v)=>new V3(side*widF(0)*(.42+.025*u+.14*v),4,
+          zmax-.24-(zmax-.24-nose)*v);
+        st.add(K.patch(body,{nu:1,nv:14,origin:ridge,dir:new V3(0,-1,0),mat:paint,lift:.011}));
+      }
     });
   }
 
@@ -327,8 +357,21 @@ K.parts = {
 // A light, quick hatchback. Two-tone roof, round headlights, little wing.
 function cometExtras(ctx) {
   const P = K.parts, M = ctx.M;
-  P.head(ctx, 0.34, 0.66, 0.6, 0.72);
-  P.tail(ctx, 0.4, 0.78, 0.74, 0.86);
+  P.head(ctx, 0.31, 0.69, 0.56, 0.69);
+  const running = K.lamp(0xc5f5ff,.85);
+  ctx.ud.lights.head.push(running);
+  ctx.both(side=>{
+    const surround=(a,b,lo,hi,mat,lift)=>ctx.st.add(K.endPatch(ctx.body,1,
+      side*a,side*b,lo,hi,mat,{nu:8,nv:2,lift}));
+    surround(.30,.70,.59,.66,M.black,.024);
+    surround(.33,.69,.654,.688,running,.032);
+    surround(.59,.69,.32,.47,M.dark,.012);
+    surround(.60,.675,.385,.404,running,.024);
+    for(const x of [.4,.53]) surround(x,x+.053,.59,.65,running,.033);
+  });
+  P.tail(ctx, 0.33, 0.74, 0.714, 0.82);
+  ctx.st.add(K.endPatch(ctx.body,-1,-.34,.34,.72,.81,M.black,{nu:12,nv:2,lift:.01}));
+  ctx.st.add(K.endPatch(ctx.body,-1,-.34,.34,.77,.795,ctx.ud.lights.tail[0],{nu:12,nv:1,lift:.018}));
   P.reverse(ctx, 0.28, 0.4, 0.62, 0.7);
   P.grille(ctx, -0.3, 0.3, 0.44, 0.6, 2);
   ctx.st.add(K.endPatch(ctx.body, 1, -0.55, 0.55, 0.3, 0.42, K.decalMat(0x0a0a0c, 0.4, 0.5), { nu: 8, nv: 2, lift: 0.005 }));
@@ -346,14 +389,14 @@ function cometExtras(ctx) {
     P.seats(ctx, [0.05, -0.65], 0.52, 0.28);
     P.dash(ctx, 0.62, 0.86, 1.2);
     // roof spoiler
-    const sp = K.box(1.0, 0.03, 0.2, ctx.paint, 0, 1.2, -1.84); sp.rotation.x = 0.14; ctx.st.add(sp);
-    ctx.both(function (s) { ctx.st.add(K.box(0.03, 0.08, 0.18, ctx.paint, s * 0.5, 1.16, -1.82)); });
+    const sp = K.box(1.18, 0.045, 0.26, M.gun, 0, 1.24, -1.81); sp.rotation.x = 0.14; ctx.st.add(sp);
+    ctx.both(function (s) { ctx.st.add(K.box(0.04, 0.13, 0.23, M.gun, s * 0.48, 1.17, -1.78)); });
     const stop = K.lamp(0xff2418, 0.55);
     ctx.ud.lights.tail.push(stop);
-    ctx.st.add(K.box(0.58, 0.034, 0.025, stop, 0, 1.17, -1.94));
+    ctx.st.add(K.box(0.58, 0.034, 0.025, stop, 0, 1.21, -1.945));
     for (let i = -2; i <= 2; i++) ctx.st.add(K.box(0.018, 0.10, 0.22, M.carbon, i * 0.13, 0.204, -1.86));
-    // stripe down the middle of the hood
-    ctx.st.add(K.topPatch(ctx.body, -0.09, 0.09, 0.9, 1.75, K.decalMat(0xf4f4f0, 0.35, 0.3), { nu: 2, nv: 20, lift: 0.004 }));
+    // Offset twin stripes
+    for(const [a,b] of [[.16,.29],[.32,.35]]) ctx.st.add(K.topPatch(ctx.body,a,b,.86,1.79,M.gun,{nu:2,nv:14,lift:.006}));
     ctx.ud.flames.push(K.flame(0.045, 0.7, 0.42, 0.28, -1.95));
     ctx.root.add(ctx.ud.flames[0]);
     const f2 = K.flame(0.045, 0.7, -0.42, 0.28, -1.95); ctx.ud.flames.push(f2); ctx.root.add(f2);
@@ -369,8 +412,8 @@ K.defs.push({
       finish: 'gloss', roll: 1.2,
       dims: { L: 3.85, W: 1.74, H: 1.42 },
       wheels: {
-        front: { x: 0.73, z: 1.17, r: 0.31, w: 0.2, style: 'five', rim: 0.66 },
-        rear:  { x: 0.73, z: -1.18, r: 0.31, w: 0.2, style: 'five', rim: 0.66 }
+        front: { x: 0.73, z: 1.17, r: 0.325, w: 0.215, style: 'five', rim: 0.71, rimMat: K.M.gun, trimMat: K.M.alu },
+        rear:  { x: 0.73, z: -1.18, r: 0.325, w: 0.215, style: 'five', rim: 0.71, rimMat: K.M.gun, trimMat: K.M.alu }
       },
       body: {
         base: 0.2, pt: 3.3, pb: 6, tw: 0.93,
@@ -378,9 +421,9 @@ K.defs.push({
         wid: [[-1.92, 0.5], [-1.86, 0.68], [-1.7, 0.8], [-1.18, 0.86], [-0.3, 0.84], [0.6, 0.84], [1.17, 0.87], [1.7, 0.81], [1.88, 0.66], [1.93, 0.5]]
       },
       cabin: {
-        roof: [[-1.86, 0.98], [-1.7, 1.16], [-1.35, 1.36], [-0.9, 1.43], [0.0, 1.43], [0.42, 1.3], [0.82, 1.0]],
+        roof: [[-1.86, 0.98], [-1.68, 1.24], [-1.35, 1.39], [-0.9, 1.42], [-0.08, 1.405], [0.42, 1.23], [0.82, 1.0]],
         wid: [[-1.86, 0.66], [-1.5, 0.74], [-0.5, 0.78], [0.42, 0.76], [0.82, 0.7]],
-        tw: 0.72, pt: 2.7, capMat: K.paint(0xf1f1ec, 'gloss')
+        tw: 0.72, pt: 2.7, capMat: K.M.gun
       },
       extras: cometExtras
     }, o);
