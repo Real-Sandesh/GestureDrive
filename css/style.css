@@ -531,3 +531,9 @@ body.lowfx #hud .frost { backdrop-filter:none; background-color:#101927ee }
   #speedWrap { width:67px }
   #speed { font-size:24px }
 }
+
+#gateArrow { width:14px; height:14px; color:var(--route); vertical-align:middle; margin-right:5px }
+#gateArrow.missed { color:#ff9967 }
+@media (max-width:560px) {
+  #gateArrow { width:10px; height:10px; margin-right:2px }
+}

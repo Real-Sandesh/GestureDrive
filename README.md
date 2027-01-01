@@ -54,7 +54,23 @@ GestureDrive/
 
 The browser game is a static HTML/JavaScript application.
 
-Open `index.html` in a modern browser and allow camera access when prompted.
+In Windows PowerShell, run
+
+```powershell
+Set-Location D:\GestureDrive
+python main.py
+```
+
+The launcher opens your browser and prints the local URL. Leave PowerShell open
+while playing. Press Ctrl+C there to stop the server. You can also double-click
+`run.bat` or open `index.html` directly. Browser saves are separate per local
+address and port. Keyboard play uses bundled Three.js r128 and needs no network
+connection. Camera play requires camera permission and loads hand tracking
+assets online.
+
+Follow mint chevrons through each gate. Amber chevrons mark braking zones.
+Press R to return to the last intersection if you miss a gate. Traffic is
+enabled in Free Drive. Time Trial records your best finish locally.
 
 ### Deploy to Vercel
 

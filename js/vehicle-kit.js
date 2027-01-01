@@ -47,7 +47,7 @@ K.initMaterials = function (phys) {
   M.white    = std({ color: C(0xf3f3f0), roughness: 0.4, metalness: 0.1 });
   M.plastic  = std({ color: C(0x2b2e34), roughness: 0.55, metalness: 0.15 });
   M.glass = K.phys
-    ? reg(new T.MeshPhysicalMaterial({ color: C(0x0b1119), roughness: 0.03, metalness: 0.55, transparent: true, opacity: 0.68, clearcoat: 1, clearcoatRoughness: 0.02 }))
+    ? reg(new T.MeshPhysicalMaterial({ color: C(0x172d41), roughness: 0.09, metalness: 0.38, transparent: true, opacity: 0.76, clearcoat: 1, clearcoatRoughness: 0.02 }))
     : std({ color: C(0x0b1119), roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.72 });
   M.visor = std({ color: C(0x0a0d14), roughness: 0.04, metalness: 0.8 });
   M.carbon = std({ color: C(0xffffff), map: K.tex.carbon(), roughness: 0.32, metalness: 0.45 });
@@ -56,7 +56,7 @@ K.initMaterials = function (phys) {
 
 K.paint = function (hex, finish) {
   const P = K.phys ? T.MeshPhysicalMaterial : T.MeshStandardMaterial;
-  const o = { color: C(hex), metalness: 0.62, roughness: 0.3 };
+  const o = { color: C(hex), metalness: 0.48, roughness: 0.23 };
   if (finish === 'matte') { o.metalness = 0.3; o.roughness = 0.6; }
   else if (finish === 'pearl') { o.metalness = 0.4; o.roughness = 0.22; }
   if (K.phys && finish !== 'matte') { o.clearcoat = 1; o.clearcoatRoughness = 0.05; }
@@ -67,6 +67,8 @@ K.paint = function (hex, finish) {
 // A lamp: dark body, bright emissive glow whose strength the game changes (night, braking).
 K.lamp = function (hex, base) {
   const m = new T.MeshStandardMaterial({ color: C(0x111111), emissive: C(hex), emissiveIntensity: base, roughness: 0.25, metalness: 0.2 });
+  // Keep the lens in front of the painted recess at grazing angles.
+  m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4;
   m.userData.base = base;
   return m;
 };
@@ -407,7 +409,7 @@ K.radial = function (list, count, rIn, rOut, wid, thick, x, o) {
 // Returns { group, spin, r }. The outer face points +x; left-hand wheels are flipped by the caller.
 K.wheel = function (o) {
   const M = K.M, lod = o.lod == null ? 1 : o.lod;
-  const seg = lod ? 30 : 14;
+  const seg = lod ? 44 : 14;
   const r = o.r, hw = o.w / 2, rr = r * (o.rim || 0.62);
   const sw = r - rr;
   const group = new T.Group();
@@ -482,6 +484,11 @@ K.wheel = function (o) {
   } else {                                      // 'five' double spoke
     K.radial(parts, 5, hubR, rr * 0.97, rr * 0.13, 0.02, xo, { phase: 0.09 });
     K.radial(parts, 5, hubR, rr * 0.97, rr * 0.13, 0.02, xo, { phase: -0.09 });
+  }
+  if (lod) {
+    const bead = new T.TorusGeometry(rr*1.09, r*.012, 5, seg);
+    bead.rotateY(Math.PI/2); bead.translate(hw*.985,0,0);
+    parts.push(bead);
   }
   parts.push(hub);
   if (lod) for (let i = 0; i < 5; i++) {

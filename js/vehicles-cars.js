@@ -54,7 +54,7 @@ K.buildCar = function (spec, opts) {
     y0 = Math.min(y0, y1 - 0.07);
     stations.push({ z: z, w: widF(z), y0: y0, y1: y1, pt: B.pt || 3.3, pb: B.pb || 6, tw: B.tw == null ? 0.94 : B.tw });
   });
-  const bodyGeo = K.loft(stations, { N: lod ? 30 : 18 });
+  const bodyGeo = K.loft(stations, { N: lod ? 42 : 18 });
   const body = new T.Mesh(bodyGeo, [paint, M.dark]);
   body.castShadow = true;
   st.add(body);
@@ -83,7 +83,25 @@ K.buildCar = function (spec, opts) {
       if (z - lz < 0.004) return; lz = z;
       cst.push({ z: z, w: cwF(z), y0: topF(z) - (cab.sink == null ? 0.14 : cab.sink), y1: roofF(z), pt: cab.pt || 2.7, pb: 4, tw: cab.tw == null ? 0.7 : cab.tw });
     });
-    cabinMesh = new T.Mesh(K.loft(cst, { N: lod ? 26 : 16, under: false }), M.glass);
+    cabinMesh = new T.Mesh(K.loft(cst, { N: lod ? 34 : 16, under: false }), M.glass);
+    // Trace the actual glass surface for the frame of each cabin.
+    if (lod) {
+      for (const side of [-1,1]) {
+        for (const fraction of [0.2, 0.5, 0.79]) {
+          let prev = null;
+          for (let k = 0; k <= 8; k++) {
+            const t = k/8;
+            const z = c0 + (c1-c0) * (fraction + (0.5-fraction)*0.24*t);
+            const y = topF(z) - 0.045 + (roofF(z)-topF(z)+0.045)*t;
+            const hit = K.hit(cabinMesh, new V3(side*3,y,z), new V3(-side,0,0));
+            if (!hit) continue;
+            if (prev) st.add(K.tube(prev, hit.p, fraction === 0.5 ? .036 : .024,
+              fraction === 0.5 ? M.black : paint, 6));
+            prev = hit.p;
+          }
+        }
+      }
+    }
     cabinMesh.renderOrder = 2;
     st.add(cabinMesh);
     if (cab.cap !== false) {
@@ -118,6 +136,24 @@ K.buildCar = function (spec, opts) {
     both: function (fn) { fn(1); fn(-1); }
   };
   if (spec.extras) spec.extras(ctx);
+  if (lod) {
+    // A continuous arch lip and sill follow each model's wheelbase and track.
+    ctx.both(function (side) {
+      for (const axle of [fw,rw]) {
+        let previous = null;
+        for (let j=0; j<=18; j++) {
+          const theta = Math.PI*j/18;
+          const z = axle.z + (axle.r+gap)*Math.cos(theta);
+          const y = axle.r + (axle.r+gap)*Math.sin(theta);
+          const point = new V3(side*(widF(z)-.014),y,z);
+          if (previous) st.add(K.tube(previous,point,.017,M.rubber,6));
+          previous = point;
+        }
+      }
+      const a = rw.z+rw.r+gap, b = fw.z-fw.r-gap;
+      st.add(K.sidePatch(body,side,a,b,base+.055,base+.098,M.dark,{nu:18,nv:2,lift:.004}));
+    });
+  }
 
   const baked = K.bake(st);
   bodyG.add(baked);
@@ -153,7 +189,7 @@ function carAnimate(root, s) {
   b.position.y = 0.006 * Math.sin(performance.now() * 0.03) * spd;
 
   const L = ud.lights;
-  const headI = 0.9 + s.night * 2.6;
+  const headI = 0.75 + s.night * 1.7;
   for (let i = 0; i < L.head.length; i++) L.head[i].emissiveIntensity = headI;
   const tailI = 0.55 + s.night * 0.9 + (s.brake > 0 ? 2.6 : 0);
   for (let i = 0; i < L.tail.length; i++) L.tail[i].emissiveIntensity = tailI;
@@ -194,7 +230,7 @@ K.parts = {
     ctx.both(function (s) {
       const a = s > 0 ? x0 : -x1, b = s > 0 ? x1 : -x0;
       ctx.st.add(K.endPatch(ctx.body, 1, a - 0.02, b + 0.02, y0 - 0.015, y1 + 0.015, sur, { nu: 6, nv: 3, lift: 0.004 }));
-      ctx.st.add(K.endPatch(ctx.body, 1, a, b, y0, y1, lamp, { nu: 6, nv: 3, lift: 0.008 }));
+      ctx.st.add(K.endPatch(ctx.body, 1, a, b, y0, y1, lamp, { nu: 12, nv: 5, lift: 0.016 }));
     });
   },
   tail: function (ctx, x0, x1, y0, y1, hex) {
@@ -203,7 +239,7 @@ K.parts = {
     ctx.both(function (s) {
       const a = s > 0 ? x0 : -x1, b = s > 0 ? x1 : -x0;
       ctx.st.add(K.endPatch(ctx.body, -1, a - 0.02, b + 0.02, y0 - 0.015, y1 + 0.015, sur, { nu: 6, nv: 3, lift: 0.004 }));
-      ctx.st.add(K.endPatch(ctx.body, -1, a, b, y0, y1, lamp, { nu: 6, nv: 3, lift: 0.008 }));
+      ctx.st.add(K.endPatch(ctx.body, -1, a, b, y0, y1, lamp, { nu: 12, nv: 5, lift: 0.016 }));
     });
   },
   reverse: function (ctx, x0, x1, y0, y1) {
@@ -257,6 +293,7 @@ K.parts = {
   },
   mirror: function (ctx, z, y, mat) {
     ctx.both(function (s) {
+      y = Math.min(y, ctx.topF(z) - .065);
       const h = K.hit(ctx.body, new V3(s * 4, y, z), new V3(-s, 0, 0));
       if (!h) return;
       const x = h.p.x + s * 0.02;
@@ -297,15 +334,24 @@ function cometExtras(ctx) {
   ctx.st.add(K.endPatch(ctx.body, 1, -0.55, 0.55, 0.3, 0.42, K.decalMat(0x0a0a0c, 0.4, 0.5), { nu: 8, nv: 2, lift: 0.005 }));
   P.plate(ctx, 1, 0.5, 'COMET S'); P.plate(ctx, -1, 0.62, 'GD 1001');
   P.doors(ctx, 0.62, -0.2, 0.32, 0.93);
-  P.mirror(ctx, 0.66, 1.0, ctx.spec.cabin.capMat);
+  P.mirror(ctx, 0.55, 0.89, ctx.spec.cabin.capMat);
+  // Lower splitters, twin outlets and a high-mounted stop strip.
+  P.bumper(ctx, 1, 0.235, 1.37, M.carbon, 0.065);
+  P.bumper(ctx, -1, 0.26, 1.31, M.dark, 0.13);
+  ctx.both(function (side) {
+    ctx.st.add(K.box(0.07, 0.075, 1.56, M.carbon, side * 0.81, 0.23, 0));
+    ctx.st.add(K.exhaust(0.055, 0.18, side * 0.42, 0.28, -1.92, M.chrome));
+  });
   if (ctx.lod) {
     P.seats(ctx, [0.05, -0.65], 0.52, 0.28);
     P.dash(ctx, 0.62, 0.86, 1.2);
     // roof spoiler
     const sp = K.box(1.0, 0.03, 0.2, ctx.paint, 0, 1.2, -1.84); sp.rotation.x = 0.14; ctx.st.add(sp);
     ctx.both(function (s) { ctx.st.add(K.box(0.03, 0.08, 0.18, ctx.paint, s * 0.5, 1.16, -1.82)); });
-    // exhaust
-    ctx.st.add(K.exhaust(0.04, 0.16, 0.42, 0.28, -1.9, M.chrome));
+    const stop = K.lamp(0xff2418, 0.55);
+    ctx.ud.lights.tail.push(stop);
+    ctx.st.add(K.box(0.58, 0.034, 0.025, stop, 0, 1.17, -1.94));
+    for (let i = -2; i <= 2; i++) ctx.st.add(K.box(0.018, 0.10, 0.22, M.carbon, i * 0.13, 0.204, -1.86));
     // stripe down the middle of the hood
     ctx.st.add(K.topPatch(ctx.body, -0.09, 0.09, 0.9, 1.75, K.decalMat(0xf4f4f0, 0.35, 0.3), { nu: 2, nv: 20, lift: 0.004 }));
     ctx.ud.flames.push(K.flame(0.045, 0.7, 0.42, 0.28, -1.95));

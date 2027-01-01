@@ -29,8 +29,9 @@ K.defs.push({
       extras: function (ctx) {
         const M = ctx.M;
         P.grille(ctx, -0.55, 0.55, 0.5, 0.72, 4);
-        [-1, 1].forEach(function (s) { [0.7, 0.42].forEach(function (x) { P.round(ctx, 1, s * x, 0.76, 0.1, K.lamp(0xfff4dc, 0.9), M.chrome); }); });
-        ctx.ud.lights.head.push(ctx.st.children[0] && K.lamp(0xfff4dc, 0.9));
+        const headlights = K.lamp(0xfff4dc, 0.9);
+        [-1, 1].forEach(function (s) { [0.7, 0.42].forEach(function (x) { P.round(ctx, 1, s * x, 0.76, 0.1, headlights, M.chrome); }); });
+        ctx.ud.lights.head.push(headlights);
         [0.3, 0.5, 0.7].forEach(function (x) { P.tail(ctx, x, x + 0.13, 0.74, 0.98, 0xff1a1a); });
         P.bumper(ctx, 1, 0.45, 1.36, M.chrome, 0.11); P.bumper(ctx, -1, 0.5, 1.6, M.chrome, 0.11);
         P.plate(ctx, 1, 0.34, 'BULLDOG'); P.plate(ctx, -1, 0.62, 'V8 GD69');
@@ -130,8 +131,9 @@ K.defs.push({
       extras: function (ctx) {
         const M = ctx.M;
         P.grille(ctx, -0.6, 0.6, 0.62, 0.98, 5);
-        ctx.both(function (s) { ctx.st.add(K.endPatch(ctx.body, 1, s > 0 ? 0.68 : -0.92, s > 0 ? 0.92 : -0.68, 0.78, 0.96, K.lamp(0xfff4dc, 0.9), { nu: 3, nv: 2, lift: 0.008 })); });
-        ctx.ud.lights.head.push(K.lamp(0xfff4dc, 0.9));
+        const headlights = K.lamp(0xfff4dc, 0.9);
+        ctx.both(function (s) { ctx.st.add(K.endPatch(ctx.body, 1, s > 0 ? 0.68 : -0.92, s > 0 ? 0.92 : -0.68, 0.78, 0.96, headlights, { nu: 3, nv: 2, lift: 0.008 })); });
+        ctx.ud.lights.head.push(headlights);
         P.tail(ctx, 0.62, 0.92, 0.92, 1.1); P.plate(ctx, -1, 0.82, 'RIDGE 4X4');
         P.doors(ctx, 0.55, -0.1, 0.5, 1.08);
         P.mirror(ctx, 0.9, 1.35, M.black);
@@ -223,8 +225,9 @@ K.defs.push({
       cabin: null,
       extras: function (ctx) {
         const M = ctx.M, leather = K.flat(0xb4763b, 0.55, 0.05);
-        P.round(ctx, 1, 0.55, 0.72, 0.13, K.lamp(0xfff4dc, 0.9), M.chrome); P.round(ctx, 1, -0.55, 0.72, 0.13, K.lamp(0xfff4dc, 0.9), M.chrome);
-        ctx.ud.lights.head.push(K.lamp(0xfff4dc, 0.9));
+        const headlights = K.lamp(0xfff4dc, 0.9);
+        P.round(ctx, 1, 0.55, 0.72, 0.13, headlights, M.chrome); P.round(ctx, 1, -0.55, 0.72, 0.13, headlights, M.chrome);
+        ctx.ud.lights.head.push(headlights);
         P.grille(ctx, -0.3, 0.3, 0.5, 0.68, 4);
         const tl = K.lamp(0xff1a1a, 0.55); ctx.ud.lights.tail.push(tl);
         [-1, 1].forEach(function (s) { P.round(ctx, -1, s * 0.6, 0.75, 0.1, tl, M.chrome); });

@@ -86,30 +86,31 @@ const GDRacing = window.GDRacing = {
 // Roads are centered on multiples of 160: x = 0, z = 0, x = 160, etc.
 GDRacing.tracks = {
   circuit_downtown: {
-    name: 'Metropolis Grand Prix',
+    name: 'Downtown GP',
     mode: 'circuit',
     laps: 2,
     rewardCoins: 250,
     checkpoints: [
-      { x: -4, z: 0, name: 'Start/Finish' },
-      { x: -4, z: 160, name: 'Turn 1' },
+      { x: 0, z: 0, name: 'Start/Finish' },
+      { x: 0, z: 160, name: 'Turn 1' },
       { x: 160, z: 160, name: 'Skyline Stretch' },
       { x: 160, z: 320, name: 'Neon Underpass' },
       { x: 0, z: 320, name: 'Harbor Bend' },
       { x: -160, z: 320, name: 'Industrial Curve' },
       { x: -160, z: 160, name: 'Metro Straight' },
-      { x: -160, z: 0, name: 'Final Hairpin' }
+      { x: -160, z: 0, name: 'Final Hairpin' },
+      { x: 0, z: 0, name: 'Finish' }
     ]
   },
   sprint_highway: {
-    name: 'Coastal Sprint',
+    name: 'Coastal Dash',
     mode: 'sprint',
     laps: 1,
     rewardCoins: 350,
     checkpoints: [
-      { x: -4, z: -320, name: 'Starting Gate' },
-      { x: -4, z: -160, name: 'Tunnel Exit' },
-      { x: -4, z: 0, name: 'City Center' },
+      { x: 0, z: -320, name: 'Starting Gate' },
+      { x: 0, z: -160, name: 'Tunnel Exit' },
+      { x: 0, z: 0, name: 'City Center' },
       { x: 160, z: 0, name: 'Bridge Approach' },
       { x: 160, z: 160, name: 'Overpass Ramp' },
       { x: 320, z: 160, name: 'Ocean Boulevard' },
@@ -118,16 +119,16 @@ GDRacing.tracks = {
     ]
   },
   time_attack: {
-    name: 'Apex Time Attack',
+    name: 'Apex Attack',
     mode: 'time',
     laps: 1,
     rewardCoins: 200,
     checkpoints: [
-      { x: -4, z: 0, name: 'Gate 1' },
+      { x: 0, z: 0, name: 'Gate 1' },
       { x: 160, z: 0, name: 'Gate 2' },
       { x: 160, z: 160, name: 'Gate 3' },
       { x: 0, z: 160, name: 'Gate 4' },
-      { x: -4, z: 0, name: 'Finish' }
+      { x: 0, z: 0, name: 'Finish' }
     ]
   }
 };
@@ -340,6 +341,10 @@ GDRacing.initAI = function (scene, track, count) {
 
     GDRacing.aiRacers.push({
       id: 'ai_' + i,
+      distance: -row * 12,
+      lane: side,
+      turnEnd: -Infinity,
+
       name: aiNames[i % aiNames.length],
       mesh: mesh,
       def: def,
@@ -365,185 +370,248 @@ GDRacing.clearAI = function (scene) {
   GDRacing.aiRacers.forEach(function (ai) {
     if (ai.mesh && ai.mesh.parent) {
       scene.remove(ai.mesh);
+      K.dispose(ai.mesh);
     }
   });
   GDRacing.aiRacers = [];
 };
 
-GDRacing.updateAI = function (dt, track, playerCar) {
-  if (!track || !track.checkpoints.length || GDRacing.raceState !== 'racing') return;
-
+// Sample a racing line in metres. Keep turns inside the intersection and put
+// their gates on the approach, where the two posts can stand on the kerbs.
+function buildRoute(track) {
   const pts = track.checkpoints;
-  const numPts = pts.length;
-
-  GDRacing.aiRacers.forEach(function (ai) {
-    if (ai.finished) {
-      ai.speed = Math.max(0, ai.speed - 15 * dt);
-      ai.mesh.position.set(ai.x, 0, ai.z);
-      return;
+  const nodes = pts.map(p => new T.Vector3(p.x, 0, p.z));
+  const path = new T.CurvePath(), gates = [null];
+  let from = nodes[0];
+  for (let i = 1; i < nodes.length; i++) {
+    const corner = nodes[i], next = nodes[i + 1];
+    const dir = corner.clone().sub(nodes[i - 1]).normalize();
+    const out = next && next.clone().sub(corner).normalize();
+    const turn = out ? dir.z * out.x - dir.x * out.z : 0;
+    const entry = corner.clone().addScaledVector(dir, turn ? -20 : 0);
+    path.add(new T.LineCurve3(from, entry));
+    gates.push({ x: entry.x, z: entry.z, dir, turn, distance: path.getLength() });
+    from = corner;
+    if (turn) {
+      from = corner.clone().addScaledVector(out, 20);
+      path.add(new T.QuadraticBezierCurve3(entry, corner, from));
     }
+  }
+  const length = path.getLength(), samples = Math.ceil(length);
+  const line = Array.from({ length: samples + 1 }, (_, i) => path.getPoint(i / samples));
+  function at(metres) {
+    const f = Math.max(0, Math.min(samples, metres * samples / length));
+    const i = Math.min(samples - 1, Math.floor(f));
+    const a = line[i], b = line[i + 1];
+    const heading = Math.atan2(b.x - a.x, b.z - a.z);
+    const d = metres < 0 ? metres : 0;
+    return { x: a.x + (b.x - a.x) * (f - i) + d * Math.sin(heading),
+      z: a.z + (b.z - a.z) * (f - i) + d * Math.cos(heading), heading };
+  }
+  return { gates, length, at, line };
+}
 
-    const target = pts[ai.targetCheckpoint];
-    const dx = target.x - ai.x;
-    const dz = target.z - ai.z;
-    const dist = Math.hypot(dx, dz);
-
-    // Target checkpoint reached
-    if (dist < 14) {
-      ai.targetCheckpoint = (ai.targetCheckpoint + 1) % numPts;
-      if (ai.targetCheckpoint === 0) {
-        ai.laps++;
-        if (track.mode === 'circuit' && ai.laps > GDRacing.lapsTotal) {
-          ai.finished = true;
-          ai.finishTime = GDRacing.raceTime;
-        } else if (track.mode === 'sprint') {
-          ai.finished = true;
-          ai.finishTime = GDRacing.raceTime;
+GDRacing.updateAI = function (dt, track, playerCar) {
+  const race = GDRacing, route = race.route;
+  const gate = route.gates[race.currentCheckpointIdx];
+  const progress = (race.currentLap - 1) * route.length + gate.distance -
+    Math.hypot(gate.x - playerCar.x, gate.z - playerCar.z);
+  let position = 1;
+  for (const ai of race.aiRacers) {
+    if (!ai.finished) {
+      const target = route.gates[ai.targetCheckpoint];
+      const remaining = target.distance - ai.distance;
+      const corner = target.turn || ai.distance < ai.turnEnd;
+      const limit = corner ? Math.sqrt(13 * 13 + 32 * Math.max(0, ai.distance < ai.turnEnd ? 0 : remaining)) : ai.maxSpeed;
+      const delta = Math.min(ai.maxSpeed, limit) - ai.speed;
+      const accel = Math.max(-18, Math.min(ai.accel * 0.74, delta / dt));
+      ai.speed += accel * dt;
+      ai.distance += ai.speed * dt;
+      if (ai.distance >= target.distance) {
+        if (target.turn) ai.turnEnd = target.distance + 33;
+        ai.targetCheckpoint++;
+        if (ai.targetCheckpoint === route.gates.length) {
+          if (ai.laps === race.lapsTotal) {
+            ai.finished = true;
+            ai.finishTime = race.raceTime;
+            ai.distance = route.length;
+          } else {
+            ai.laps++;
+            ai.targetCheckpoint = 1;
+            ai.distance -= route.length;
+            ai.turnEnd = 0;
+          }
         }
       }
+      const p = route.at(ai.distance);
+      const steer = Math.sin(ai.heading - p.heading) / Math.max(dt, 0.001);
+      ai.heading = p.heading;
+      ai.x = p.x + ai.lane * Math.cos(p.heading);
+      ai.z = p.z - ai.lane * Math.sin(p.heading);
+      ai.mesh.position.set(ai.x, 0, ai.z);
+      ai.mesh.rotation.y = p.heading;
+      ai.mesh.visible = !ai.finished;
+      if (Math.hypot(ai.x - playerCar.x, ai.z - playerCar.z) < 110) {
+        K.animateVehicle(ai.mesh, {speed: ai.speed, steer, accel, night: 0, brake: accel < -1, boost: 0, dt});
+      }
     }
-
-    // Steering toward target
-    const targetHeading = Math.atan2(dx, dz);
-    let diff = targetHeading - ai.heading;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-
-    ai.steer = Math.max(-1, Math.min(1, diff * 2.2));
-    ai.heading += ai.steer * ai.turnSpeed * dt;
-
-    // Speed acceleration / corner braking
-    const cornerSlowdown = Math.max(0.65, 1 - Math.abs(ai.steer) * 0.35);
-    const targetSpeed = ai.maxSpeed * cornerSlowdown;
-    if (ai.speed < targetSpeed) {
-      ai.speed = Math.min(targetSpeed, ai.speed + ai.accel * dt);
-    } else {
-      ai.speed = Math.max(targetSpeed, ai.speed - 20 * dt);
-    }
-
-    ai.x += Math.sin(ai.heading) * ai.speed * dt;
-    ai.z += Math.cos(ai.heading) * ai.speed * dt;
-
-    ai.mesh.position.set(ai.x, 0, ai.z);
-    ai.mesh.rotation.y = ai.heading;
-
-    // Calculate ranking progress score
-    ai.progressScore = ai.laps * 100000 + (ai.targetCheckpoint === 0 ? numPts : ai.targetCheckpoint) * 2000 - dist;
-
-    // Opponent wheel & vehicle animation
-    if (K.animateVehicle) {
-      K.animateVehicle(ai.mesh, {
-        speed: ai.speed,
-        steer: ai.steer,
-        accel: 10,
-        night: 0,
-        brake: 0,
-        boost: 0,
-        dt: dt
-      });
-    }
-  });
-
-  // Calculate player progress score and rank
-  const playerTarget = pts[GDRacing.currentCheckpointIdx];
-  const pDist = Math.hypot(playerTarget.x - playerCar.x, playerTarget.z - playerCar.z);
-  const playerProgress = GDRacing.currentLap * 100000 + GDRacing.currentCheckpointIdx * 2000 - pDist;
-
-  let pos = 1;
-  GDRacing.aiRacers.forEach(function (ai) {
-    if (ai.progressScore > playerProgress) pos++;
-  });
-  GDRacing.playerPosition = pos;
+    ai.progressScore = (ai.laps - 1) * route.length + ai.distance;
+    if (ai.finished || ai.progressScore > progress) position++;
+  }
+  race.playerPosition = position;
 };
 
-/* ---------------------------------------------------------------- 3D Checkpoint Gates */
+// A single instanced strip of chevrons follows the road through bends.
+function buildArrows(route) {
+  const geo = new T.PlaneGeometry(5.6, 5.8);
+  geo.rotateX(-Math.PI / 2);
+  const capacity = Math.ceil(route.length / 6);
+  const data = new T.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+  geo.setAttribute('guide', data);
+  const mat = new T.ShaderMaterial({
+    uniforms: { night:GDRacing.night, start:{value:0}, end:{value:0} },
+    transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1,
+    vertexShader:`
+      attribute vec2 guide;
+      varying vec2 local;
+      varying vec2 info;
+      void main() {
+        local = position.xz;
+        info = guide;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader:`
+      varying vec2 local;
+      varying vec2 info;
+      uniform float night, start, end;
+      void main() {
+        if (info.x < start || info.x > end) discard;
+        vec2 p = vec2(abs(local.x), local.y);
+        float d = max(abs(p.y + p.x - .86) * .707 - .46, p.x - 1.54);
+        float edge = 1. - smoothstep(-.035,.035,d);
+        float halo = exp(-max(d,0.) * 3.8);
+        vec3 cyan = vec3(.006,.78,1.);
+        vec3 core = mix(cyan, vec3(1.,.39,.055), info.y);
+        vec3 rgb = mix(core * (.05 + night * .82), core, edge);
+        float alpha = max(edge, halo * (.85 - .22 * night));
+        gl_FragColor = vec4(rgb, alpha);
+        #include <encodings_fragment>
+      }`
+  });
+  const mesh = new T.InstancedMesh(geo, mat, capacity);
+  const dummy = new T.Object3D();
+  mesh.frustumCulled = false;
+  let count = 0, gateIdx = 1;
+  for (let d = 5; d < route.length; d += 6) {
+    const p = route.at(d);
+    while (route.gates[gateIdx].distance < d) gateIdx++;
+    const gate = route.gates[gateIdx];
+    const brake = gate.turn && gate.distance - d < 29;
+    dummy.position.set(p.x, 0.185, p.z);
+    dummy.rotation.y = p.heading;
+    dummy.updateMatrix();
+    mesh.setMatrixAt(count, dummy.matrix);
+    data.setXY(count++, d, brake ? 1 : 0);
+  }
+  mesh.count = count;
+  return mesh;
+}
+
+GDRacing.night = {value:0};
 GDRacing.buildCheckpointMeshes = function (scene, track) {
   GDRacing.clearCheckpointMeshes(scene);
-  if (!track || !track.checkpoints) return;
-
-  const pts = track.checkpoints;
-  const numPts = pts.length;
-
-  GDRacing.gateMaterialActive = new T.MeshBasicMaterial({ color: 0x4cc9ff, wireframe: false });
-  GDRacing.gateMaterialNext = new T.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.65 });
-
-  pts.forEach(function (pt, idx) {
-    const nextIdx = (idx + 1) % numPts;
-    const nextPt = pts[nextIdx];
-    const dx = nextPt.x - pt.x;
-    const dz = nextPt.z - pt.z;
-    const angle = Math.atan2(dx, dz) + Math.PI / 2;
-
-    const gateGroup = new T.Group();
-    gateGroup.position.set(pt.x, 0, pt.z);
-    gateGroup.rotation.y = angle;
-
-    // Left & Right luminous pillars
-    const pillarGeo = new T.CylinderGeometry(0.5, 0.6, 9, 8);
-    const leftPillar = new T.Mesh(pillarGeo, GDRacing.gateMaterialNext);
-    leftPillar.position.set(-9, 4.5, 0);
-    const rightPillar = new T.Mesh(pillarGeo, GDRacing.gateMaterialNext);
-    rightPillar.position.set(9, 4.5, 0);
-    gateGroup.add(leftPillar);
-    gateGroup.add(rightPillar);
-
-    // Crossbar
-    const barGeo = new T.BoxGeometry(19, 1.2, 1.2);
-    const bar = new T.Mesh(barGeo, GDRacing.gateMaterialNext);
-    bar.position.set(0, 9, 0);
-    gateGroup.add(bar);
-
-    // Glowing gate banner
-    const bannerGeo = new T.PlaneGeometry(16, 5);
-    const bannerMat = new T.MeshBasicMaterial({
-      color: 0x2288ff,
-      transparent: true,
-      opacity: 0.35,
-      side: T.DoubleSide
-    });
-    const banner = new T.Mesh(bannerGeo, bannerMat);
-    banner.position.set(0, 6, 0);
-    gateGroup.add(banner);
-
-    gateGroup.userData = { idx: idx, isFinish: idx === 0, bannerMat: bannerMat };
-    scene.add(gateGroup);
-    GDRacing.checkpointObjects.push(gateGroup);
+  const route = GDRacing.route = buildRoute(track);
+  const group = GDRacing.course = new T.Group();
+  const arrows = buildArrows(route);
+  group.add(arrows);
+  route.guide = arrows.material.uniforms;
+  const frame = new T.BoxGeometry(1,1,1);
+  const dark = new T.MeshBasicMaterial({color:K.C(0x142238),toneMapped:false});
+  const light = new T.MeshBasicMaterial({color:K.C(0x22eaff), toneMapped:false});
+  const white = new T.MeshBasicMaterial({color:K.C(0xdaf2fa), toneMapped:false});
+  const halo = new T.ShaderMaterial({
+    uniforms:{night:GDRacing.night}, side:T.DoubleSide, transparent:true,
+    blending:T.AdditiveBlending, depthWrite:false,
+    vertexShader:`
+      varying vec2 v;
+      void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader:`
+      varying vec2 v;
+      uniform float night;
+      void main(){
+        float glow = pow(1. - abs(v.x * 2. - 1.), 3.) * smoothstep(0., .14, min(v.y,1.-v.y));
+        gl_FragColor = vec4(.0,.71,1.,glow * (.08 + .55 * night));
+        #include <encodings_fragment>
+      }`
   });
-
+  const haloPlane = new T.PlaneGeometry(1,1);
+  for (let i = 1; i < route.gates.length; i++) {
+    const gate = route.gates[i], arch = new T.Group();
+    arch.position.set(gate.x, 0, gate.z);
+    arch.rotation.y = Math.atan2(gate.dir.x, gate.dir.z);
+    function part(mat,x,y,z,w,h,d) {
+      const m = new T.Mesh(frame,mat);
+      m.position.set(x,y,z); m.scale.set(w,h,d); arch.add(m);
+    }
+    for (const side of [-1,1]) {
+      part(dark,side*8.45,3.6,0,0.8,7.2,0.8);
+      part(light,side*8.45,3.8,-0.42,0.36,6.2,0.05);
+      part(white,side*8.45,0.55,0,1,0.85,1);
+      const strip = new T.Mesh(haloPlane, halo);
+      strip.position.set(side*8.45,3.8,-0.48); strip.scale.set(3.8,8,1); arch.add(strip);
+    }
+    part(dark,0,7.15,0,17.7,0.85,0.8);
+    part(light,0,6.74,0,17.7,0.12,0.88);
+    const rim = new T.Mesh(haloPlane, halo);
+    rim.position.set(0,6.72,-0.5); rim.scale.set(2.3,19,1); rim.rotation.z = Math.PI/2; arch.add(rim);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#102037'; ctx.fillRect(0,0,512,64);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = 'bold 44px sans-serif';
+    const last = i === route.gates.length - 1;
+    ctx.fillText(last ? (track.laps > 1 ? 'LAP / FINISH' : 'FINISH') :
+      (gate.turn > 0 ? 'LEFT' : gate.turn < 0 ? 'RIGHT' : 'STRAIGHT') + '   /   ' + i, 256, 48);
+    const label = new T.Mesh(new T.PlaneGeometry(7,0.86),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}));
+    label.rotation.y = Math.PI; label.position.set(0,7.2,-0.42); arch.add(label);
+    if (last) {
+      for (let j = 0; j < 20; j++) part(white,j*0.8-7.6,0.15,j%2*0.8,0.8,0.025,0.8);
+    }
+    group.add(arch);
+    GDRacing.checkpointObjects.push(arch);
+  }
+  scene.add(group);
   GDRacing.updateCheckpointVisuals();
 };
 
 GDRacing.updateCheckpointVisuals = function () {
-  const cur = GDRacing.currentCheckpointIdx;
-  const num = GDRacing.checkpointObjects.length;
-
-  GDRacing.checkpointObjects.forEach(function (obj, i) {
-    const isActive = i === cur;
-    const isNext = i === (cur + 1) % num;
-    
-    obj.visible = (isActive || isNext);
-    if (obj.userData.bannerMat) {
-      if (isActive) {
-        obj.userData.bannerMat.color.setHex(obj.userData.isFinish ? 0x46e29b : 0x4cc9ff);
-        obj.userData.bannerMat.opacity = 0.55;
-      } else {
-        obj.userData.bannerMat.color.setHex(0xffaa00);
-        obj.userData.bannerMat.opacity = 0.25;
-      }
-    }
-  });
+  const route = GDRacing.route, idx = GDRacing.currentCheckpointIdx;
+  route.guide.start.value = idx > 1 ? route.gates[idx - 1].distance - 2 : 0;
+  route.guide.end.value = route.gates[idx].distance + 90;
+  GDRacing.checkpointObjects.forEach((arch, i) => { arch.visible = i + 1 === GDRacing.currentCheckpointIdx; });
 };
 
 GDRacing.clearCheckpointMeshes = function (scene) {
-  GDRacing.checkpointObjects.forEach(function (obj) {
-    if (obj.parent) scene.remove(obj);
+  const group = GDRacing.course;
+  if (!group) return;
+  scene.remove(group);
+  const resources = new Set();
+  group.traverse(obj => {
+    if (!obj.isMesh) return;
+    resources.add(obj.geometry); resources.add(obj.material);
+    if (obj.material.map) resources.add(obj.material.map);
+    if (obj.isInstancedMesh) obj.dispose();
   });
+  resources.forEach(resource => resource.dispose());
+  GDRacing.course = GDRacing.route = null;
   GDRacing.checkpointObjects = [];
 };
 
-/* ---------------------------------------------------------------- Race State Machine */
 GDRacing.startMode = function (modeKey, scene, playerCar) {
   GDRacing.currentMode = modeKey;
+  GDRacing.lastSide = null;
+  Object.assign(GDRacing.drift, {isDrifting:false, angle:0, duration:0});
+  playerCar.driftAngle = 0;
   GDRacing.nitro.meter = 75;
   GDRacing.nitro.stage = 'none';
   GDRacing.nitro.perfectWindow = 0;
@@ -551,6 +619,7 @@ GDRacing.startMode = function (modeKey, scene, playerCar) {
   GDRacing.driftScore = 0;
 
   if (modeKey === 'free') {
+    GDRacing.activeTrack = null;
     GDRacing.raceState = 'idle';
     GDRacing.clearCheckpointMeshes(scene);
     GDRacing.clearAI(scene);
@@ -627,16 +696,18 @@ GDRacing.updateRaceLoop = function (dt, playerCar, onFinishCallback) {
   const track = GDRacing.activeTrack;
   if (!track) return;
 
-  const targetPt = track.checkpoints[GDRacing.currentCheckpointIdx];
-  const dist = Math.hypot(targetPt.x - playerCar.x, targetPt.z - playerCar.z);
-
-  // Checkpoint crossed
-  if (dist < 18) {
-    GDRacing.onCheckpointPassed(targetPt, onFinishCallback);
-  }
-
-  // Update AI positions
   GDRacing.updateAI(dt, track, playerCar);
+  const gate = GDRacing.route.gates[GDRacing.currentCheckpointIdx];
+  const dx = playerCar.x - gate.x, dz = playerCar.z - gate.z;
+  const side = dx * gate.dir.x + dz * gate.dir.z;
+  const across = dx * gate.dir.z - dz * gate.dir.x;
+  // Require a forward crossing between the posts. A missed gate stays active.
+  if (GDRacing.lastSide < 0 && side >= 0 && Math.abs(across) <= 8) {
+    GDRacing.onCheckpointPassed(gate, onFinishCallback);
+    GDRacing.lastSide = null;
+  } else {
+    GDRacing.lastSide = side;
+  }
 
   // Check near-misses with traffic or AI
   GDRacing.checkNearMisses(playerCar);
@@ -648,17 +719,18 @@ GDRacing.onCheckpointPassed = function (pt, onFinishCallback) {
 
   GDRacing.playAudioTone(660, 0.12, 'sine');
   GDRacing.addNitro(15);
-  GDRacing.showStuntToast('CHECKPOINT!', 'boost');
+  if (GDRacing.currentCheckpointIdx < numPts - 1) GDRacing.showStuntToast('CHECKPOINT!', 'boost');
 
   GDRacing.currentCheckpointIdx = (GDRacing.currentCheckpointIdx + 1) % numPts;
 
   // Completed a lap
   if (GDRacing.currentCheckpointIdx === 0) {
-    GDRacing.currentLap++;
-    if (GDRacing.currentLap > GDRacing.lapsTotal) {
+    if (GDRacing.currentLap === GDRacing.lapsTotal) {
+      GDRacing.currentCheckpointIdx = numPts - 1;
       GDRacing.finishRace(onFinishCallback);
       return;
     } else {
+      GDRacing.currentLap++;
       GDRacing.showStuntToast('FINAL LAP!', 'cheat');
       GDRacing.currentCheckpointIdx = 1;
     }
@@ -669,6 +741,7 @@ GDRacing.onCheckpointPassed = function (pt, onFinishCallback) {
 
 GDRacing.finishRace = function (onFinishCallback) {
   GDRacing.raceState = 'finished';
+  GDRacing.hideRaceHUD();
   const pos = GDRacing.playerPosition;
   const win = pos === 1;
   const track = GDRacing.activeTrack;
@@ -703,6 +776,7 @@ GDRacing.checkNearMisses = function (car) {
   if (Math.abs(car.speed) < 18) return;
 
   GDRacing.aiRacers.forEach(function (ai) {
+    if (ai.finished) return;
     const dist = Math.hypot(ai.x - car.x, ai.z - car.z);
     if (dist > 2.6 && dist < 5.2) {
       GDRacing.lastNearMissTime = now;
@@ -758,6 +832,10 @@ GDRacing.showResultsModal = function (res) {
   document.getElementById('resTime').textContent = res.time;
   document.getElementById('resCoins').textContent = '+' + res.rewardCoins;
   
+  const solo = GDRacing.currentMode === 'time';
+  document.getElementById('resPos').parentElement.style.display = solo ? 'none' : '';
+  if (solo) document.getElementById('resTitle').textContent = 'TIME TRIAL';
+  document.getElementById('resBest').hidden = !solo;
   modal.style.display = 'flex';
 };
 
