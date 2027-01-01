@@ -90,44 +90,7 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
   background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255,255,255,0) 0deg 3.2deg, rgba(190,225,255,.16) 3.5deg 4deg, rgba(255,255,255,0) 4.3deg 7deg);
   -webkit-mask-image: radial-gradient(ellipse at 50% 52%, transparent 34%, #000 82%); mask-image: radial-gradient(ellipse at 50% 52%, transparent 34%, #000 82%); }
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
-#topLeft { position: absolute; top: 14px; left: 14px; padding: 10px 16px 11px; min-width: 190px; }
-.wallet { display: flex; align-items: center; gap: 8px; font: 800 28px var(--ui); color: var(--sun); font-variant-numeric: tabular-nums; line-height: 1; }
-.wallet .ic { width: 26px; height: 26px; }
-.wallet em { font: 700 15px var(--ui); color: var(--go); font-style: normal; opacity: 0; transition: opacity .3s; }
-.wallet em.show { opacity: 1; }
-.miniStats { margin-top: 6px; display: flex; gap: 14px; font-size: 14px; color: var(--dim); }
-.miniStats b { color: #fff; }
-#combo { display: none; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: linear-gradient(90deg, var(--flare), var(--sun)); color: #1a0b03; font-weight: 700; font-size: 14px; width: fit-content; }
-#combo.on { display: block; animation: pop .25s ease-out; }
-#combo b { font-family: var(--display); font-size: 13px; margin-right: 4px; }
 @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
-
-#topRight { position: absolute; top: 14px; right: 14px; }
-#miniWrap { padding: 10px 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
-#mini { display: block; width: 210px; height: 210px; pointer-events: auto; cursor: zoom-in; }
-#miniBtns { display: flex; gap: 6px; pointer-events: auto; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px; background: rgba(255,255,255,.1); border: 1px solid var(--line); font: 700 13px var(--ui); color: #fff; cursor: pointer; }
-.chip:hover { background: rgba(255,255,255,.18); }
-.chip input { accent-color: var(--flare); margin: 0; }
-.keys { font-size: 12px; color: var(--dim); text-align: center; line-height: 1.7; max-width: 210px; }
-
-#bottomCenter { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 20px; padding: 10px 24px 10px 22px; border-radius: 18px; white-space: nowrap; }
-#speedWrap { display: flex; align-items: baseline; gap: 6px; min-width: 128px; justify-content: flex-end; }
-#speed { font: 800 46px/1 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-#speedWrap small, #gearBox small, #nitroWrap small { font-size: 12px; color: var(--dim); font-weight: 600; }
-#gearBox { display: flex; flex-direction: column; align-items: center; min-width: 38px; }
-#gearBox b { font: 800 26px/1.05 var(--display); color: var(--sun); }
-#revs { position: relative; width: 150px; height: 12px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.08); }
-#rpmBar { position: absolute; inset: 0; width: 0; background: linear-gradient(90deg, var(--go) 0 55%, var(--sun) 55% 80%, var(--stop) 80%); background-size: 150px 100%; transition: width .05s linear; }
-#revs::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 8px, rgba(15,17,32,.85) 8px 10px); }
-#nitroWrap { display: flex; flex-direction: column; gap: 4px; width: 110px; }
-#nitroTrack { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
-#nitroFill { height: 100%; width: 100%; background: linear-gradient(90deg, #2c8fff, var(--nitro)); transform-origin: left; transform: scaleX(0); transition: transform .08s linear; }
-#wheel { width: 34px; height: 34px; opacity: .8; transition: transform .05s linear; }
-.pedal { padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--line); font: 700 13px var(--ui); opacity: .5; }
-.pedal.on.gas { background: var(--go); color: #062416; opacity: 1; box-shadow: 0 0 14px rgba(70,226,155,.6); }
-.pedal.on.brake { background: var(--stop); color: #fff; opacity: 1; box-shadow: 0 0 14px rgba(255,77,94,.6); }
-.pedal.on.boost { background: var(--nitro); color: #04202e; opacity: 1; box-shadow: 0 0 14px rgba(76,201,255,.6); }
 
 #bottomLeft { position: absolute; bottom: 14px; left: 14px; padding: 8px; }
 #camWrap { position: relative; width: clamp(140px, 13vw, 200px); aspect-ratio: 4 / 3; border-radius: 9px; overflow: hidden; background: #0b0c18; }
@@ -138,9 +101,7 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
 .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: #fff; backdrop-filter: blur(8px); }
 .round .ic { width: 22px; height: 22px; }
 .round:hover { background: rgba(255,255,255,.16); }
-#fpsBadge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 8px; background: rgba(0,0,0,.5); font: 700 13px var(--ui); display: none; }
-
-#toasts { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+#toasts { position: fixed; top: 108px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toast { padding: 8px 18px; border-radius: 999px; background: rgba(12,14,28,.86); border: 1px solid var(--line); font: 700 17px var(--ui); color: #fff; animation: toastIn 2.2s ease forwards; }
 .toast b { color: var(--sun); }
 @keyframes toastIn { 0% { opacity: 0; transform: translateY(-10px) scale(.9); } 10% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
@@ -166,10 +127,6 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
 
 /* ============================== RESPONSIVE ============================== */
 @media (max-width: 900px) {
-  #topRight { top: 10px; right: 10px; } #mini { width: 118px; height: 118px; } #miniBtns, .keys { display: none; } #miniWrap { padding: 6px; }
-  #topLeft { top: 10px; left: 10px; min-width: 0; padding: 7px 12px; } .wallet { font-size: 22px; } .miniStats { display: none; }
-  #speed { font-size: 30px; } #speedWrap { min-width: 82px; } #revs { width: 84px; } #nitroWrap { width: 70px; } #gearBox b { font-size: 20px; }
-  #bottomCenter { gap: 12px; padding: 7px 14px; bottom: 10px; } #wheel, .pedal.boost { display: none; }
   #gList { width: auto; right: 16px; left: 16px; top: auto; bottom: 12px; height: 132px; display: flex; overflow-x: auto; overflow-y: hidden; }
   .card { flex: 0 0 150px; } .card .nm { font-size: 14px; }
   #gDetail { left: 16px; right: 16px; width: auto; bottom: 156px; padding: 12px 14px; } #gDetail h3 { font-size: 22px; } #gDetail p, .paintRow { display: none; }
@@ -177,7 +134,6 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
 }
 @media (max-height: 560px) {
   #camWrap { width: 120px; } #gstatus { max-width: 120px; } #wheel { display: none; }
-  #mini { width: 100px; height: 100px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { animation-duration: 3s; } }
 
@@ -192,35 +148,6 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
 .status-badge.fallback {
   background: rgba(76, 201, 255, 0.14); color: var(--nitro); border: 1px solid rgba(76, 201, 255, 0.3);
 }
-
-/* Race Status Bar HUD */
-#raceModeHUD {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 24px; padding: 8px 24px; z-index: 6;
-  border-radius: 16px; border: 1px solid rgba(76, 201, 255, 0.35);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(76, 201, 255, 0.2);
-}
-.race-hud-col { display: flex; flex-direction: column; }
-.race-hud-col.center { align-items: center; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0 20px; }
-.race-mode-tag, .race-lap-tag, .race-ckpt-tag { font: 800 10px var(--ui); letter-spacing: 1px; color: var(--sun); }
-.race-rank-wrap { display: flex; align-items: baseline; gap: 4px; }
-#hudRankNum { font: 900 32px/1 var(--display); color: #fff; text-shadow: 0 0 12px rgba(255, 200, 61, 0.6); }
-#hudRankTotal { font: 700 14px var(--ui); color: var(--dim); }
-.race-timer-clock { font: 800 22px var(--display); letter-spacing: -0.5px; color: #fff; font-variant-numeric: tabular-nums; }
-.race-ckpt-dist { font: 800 18px var(--ui); color: var(--nitro); }
-
-/* Countdown Banner */
-.countdown-banner {
-  position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
-  font: 900 110px/1 var(--display); z-index: 35; pointer-events: none;
-  text-shadow: 0 0 35px rgba(0,0,0,0.8), 0 0 60px var(--flare);
-  animation: countdownPulse 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) infinite;
-}
-@keyframes countdownPulse { 0% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } 20% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 80% { transform: translate(-50%, -50%) scale(0.96); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
-.countdown-num.c3 { color: #ff4d5e; }
-.countdown-num.c2 { color: #ffc83d; }
-.countdown-num.c1 { color: #4cc9ff; }
-.countdown-num.cgo { color: #46e29b; text-shadow: 0 0 70px #46e29b; }
 
 /* Modals */
 .modal-backdrop {
@@ -276,7 +203,7 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
 
 
 /* Home and pause share a tinted, grain-finished glass surface. */
-#menu, #settingsMenu {
+#menu, #settingsMenu, #hud {
   position:fixed; inset:0; color:#fffaf4; --accent:#ff9967; --muted:#d3d7df;
   --edge:rgba(255,255,255,.19); --wash:rgba(255,255,255,.1);
 }
@@ -426,4 +353,181 @@ body.lowfx .glass, body.lowfx #btnGear { backdrop-filter: none; -webkit-backdrop
   .eventPanel h2 { display:none }
   .actions { margin-top:6px }
   .actions .btn { padding-block:10px }
+}
+
+/* Driving instruments */
+#hud {
+  --inset:clamp(12px,2vw,28px); --map:clamp(176px,16vw,244px);
+  --route:#78f6e5; font-variant-numeric:tabular-nums;
+}
+#hud .frost {
+  background-color:rgba(10,17,29,.81); border-radius:18px;
+  backdrop-filter:blur(12px); box-shadow:0 6px 22px #08102035,inset 0 1px #ffffff14;
+}
+body.lowfx #hud .frost { backdrop-filter:none; background-color:#101927ee }
+#hud small {
+  display:block; color:var(--muted); font:700 11px/1.25 var(--ui);
+  text-transform:uppercase; letter-spacing:.12em; white-space:nowrap;
+}
+#topLeft,#topRight,#raceModeHUD { position:absolute; top:var(--inset) }
+#topLeft { left:var(--inset); padding:13px 16px }
+.wallet { display:flex; align-items:center; gap:9px; font:750 23px/1 var(--display); letter-spacing:-.03em }
+.wallet .ic { width:29px; height:29px; filter:drop-shadow(0 2px 4px #ffb50033) }
+#coinGain:not(.show) { display:none }
+#coinGain { color:#92ffcc; font:700 17px var(--ui); opacity:0; transition:opacity .2s }
+#coinGain.show { opacity:1 }
+.miniStats { display:flex; gap:17px; margin-top:10px; border-top:1px solid var(--edge); padding-top:9px; font-size:13px; color:var(--muted) }
+.miniStats b { color:white; font-size:17px }
+#combo,#fpsBadge { display:none; position:absolute; top:calc(100% + 6px); left:0; padding:5px 10px; font-weight:700; border-radius:9px; white-space:nowrap }
+#combo.on { display:block; animation:pop .25s ease-out; color:#251608; background:#ffd06a }
+#fpsBadge { left:auto; right:0; background:#101927db; font-size:13px }
+#combo.on + #fpsBadge { top:calc(100% + 42px) }
+
+/* Event ribbon */
+#raceModeHUD {
+  left:50%; transform:translateX(-50%); align-items:center; padding:13px 5px 22px;
+  white-space:nowrap; text-align:center;
+}
+#raceModeHUD > div:not(#gateProgress) { padding:0 17px; min-width:84px }
+#raceModeHUD > div:not([hidden]) + div:not(#gateProgress) { border-left:1px solid var(--edge) }
+#raceModeHUD strong { display:inline-block; margin-top:4px; font:750 22px/1.1 var(--display); letter-spacing:-.04em }
+#raceModeHUD span { color:var(--muted); font-size:17px; font-weight:600 }
+#hudRankNum { color:var(--accent) }
+#hudCkptDist { color:var(--route); min-width:82px }
+#raceModeHUD #hudRaceTimer { min-width:126px; font:700 24px/1 "Barlow Semi Condensed",sans-serif; letter-spacing:.03em }
+#gateProgress { position:absolute; bottom:10px; left:18px; right:18px; display:flex; gap:4px; transform:skew(-22deg) }
+#gateProgress i { flex:1; height:4px; border-radius:1px; background:#ffffff36 }
+#gateProgress .passed { background:var(--route) }
+#gateProgress .next { background:var(--accent) }
+#raceCountdownBanner {
+  position:absolute; top:38%; left:50%; transform:translate(-50%,-50%) skew(-10deg);
+  font:900 clamp(48px,10vh,108px)/1 var(--display); text-shadow:0 4px 24px #0b142499;
+}
+#raceCountdownBanner.cgo { color:var(--route) }
+
+/* Navigation */
+#topRight { right:var(--inset); display:grid; justify-items:center }
+#mini {
+  display:block; width:var(--map); height:var(--map); border-radius:50%;
+  box-shadow:0 8px 20px #06102347; pointer-events:auto; cursor:zoom-in;
+}
+#district {
+  margin-top:-11px; z-index:1; background:#152031; border:1px solid var(--edge);
+  padding:3px 14px; font:700 12px var(--ui); text-transform:uppercase; letter-spacing:.12em; border-radius:12px;
+}
+#hud #miniBtns { display:flex; pointer-events:auto; padding:3px; margin-top:8px; border-radius:13px }
+.chip {
+  display:flex; align-items:center; justify-content:center; gap:5px; padding:7px 9px;
+  border-radius:9px; background:transparent; font:600 14px var(--ui); cursor:pointer;
+}
+.chip:hover { background:var(--wash) }
+.chip input { accent-color:var(--accent); margin:0 }
+#btnZoom { min-width:54px; color:var(--route) }
+.driveKeys { margin:12px auto; color:var(--muted); font-size:13px }
+
+/* Fixed-width readouts keep the cluster still through gear changes. */
+#bottomCenter {
+  position:absolute; bottom:var(--inset); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:19px; padding:14px 22px; white-space:nowrap;
+}
+#speedWrap { display:flex; align-items:baseline; gap:9px; justify-content:center; width:158px }
+#speed { font:850 48px/1 var(--display); letter-spacing:-.06em; transform:skew(-9deg) }
+#gearBox { text-align:center; width:52px; padding:5px 0; border-radius:10px; background:#ff996719; border:1px solid #ff996747 }
+#gearBox b { font:800 23px/1.1 var(--display); color:var(--accent) }
+.gauges { width:clamp(140px,14vw,220px) }
+#revs,#nitroTrack { background:#ffffff25; overflow:hidden }
+#revs { height:12px; transform:skew(-16deg); mask-image:repeating-linear-gradient(90deg,black 0 4%,transparent 4% 5%) }
+#rpmBar {
+  height:100%; background:linear-gradient(90deg,#fff 0 65%,#ffae74 65% 85%,#ff634f 85%);
+  background-size:clamp(140px,14vw,220px) 100%;
+}
+.nitroLabel { display:flex; align-items:center; justify-content:space-between; margin:4px 0; color:#84dcff; font-size:14px }
+#hud .nitroLabel small { color:inherit }
+#nitroTrack { height:6px; border-radius:5px }
+#nitroFill { height:100%; transform-origin:left; background:linear-gradient(90deg,#40acff,#85edff); transition:transform .08s linear }
+#wheel { width:35px; height:35px; opacity:.85 }
+.pedals { display:flex; gap:6px }
+.pedal {
+  display:grid; text-align:center; gap:7px; width:43px; color:#c7cdda;
+  font:700 12px var(--ui); text-transform:uppercase; letter-spacing:.07em;
+}
+.pedal:before { content:""; height:6px; border-radius:2px; background:#ffffff30; transform:skew(-14deg) }
+#pGas { --active:#76f2b6 }
+#pBrake { --active:#ff847f }
+#pBoost { --active:#79ddff }
+.pedal.on { color:var(--active) }
+.pedal.on:before { background:currentColor; box-shadow:0 0 10px currentColor }
+
+@media (max-width:1060px), (max-height:600px) {
+  #hud { --map:150px; --inset:12px }
+  #hud #topLeft { padding:10px 12px }
+  .miniStats { gap:10px }
+  #raceModeHUD > div:not(#gateProgress) { padding:0 10px; min-width:62px }
+  #raceModeHUD strong { font-size:18px }
+  #raceModeHUD #hudRaceTimer { min-width:93px; font-size:20px }
+  #hudCkptDist { min-width:65px }
+  #bottomCenter { gap:12px; padding:10px 15px }
+  #wheel { display:none }
+  #speed { font-size:36px }
+  #speedWrap { width:128px }
+  .pedal { width:36px; font-size:11px }
+  #camWrap,#gstatus { width:110px }
+}
+@media (max-width:860px), (max-height:480px) {
+  #hud { --map:128px; --inset:9px }
+  .miniStats,#hud #miniBtns { display:none }
+  #hud #topLeft { max-width:calc(50vw - 193px) }
+  .wallet { flex-wrap:wrap }
+  .wallet { font-size:18px }
+  .wallet .ic { width:23px; height:23px }
+  #district { font-size:10px }
+  #bottomCenter { gap:10px; padding:8px 12px }
+  #gearBox { width:40px }
+  .gauges { width:112px }
+  #rpmBar { background-size:112px 100% }
+  #speedWrap { width:113px }
+  #speed { font-size:30px }
+  #camWrap,#gstatus { width:92px }
+}
+@media (max-width:700px) {
+  #hud { --map:110px }
+  #hud #topLeft { max-width:calc(100vw - 138px) }
+  #raceModeHUD { left:9px; transform:none; top:62px; padding:8px 2px 17px }
+  #raceModeHUD > div:not(#gateProgress) { padding:0 6px; min-width:41px }
+  #raceModeHUD strong,#raceModeHUD #hudRaceTimer { font-size:14px; min-width:0 }
+  #raceModeHUD span { font-size:12px }
+  #hud small { font-size:10px; letter-spacing:.05em }
+  #gateProgress { bottom:7px; left:10px; right:10px }
+  #gateProgress i { height:3px }
+  #toasts { top:145px }
+  #bottomCenter { bottom:8px }
+  #btnGear,#bottomLeft { bottom:90px }
+  #fpsBadge,#combo { top:6px; left:calc(100% + 6px); right:auto }
+  #combo { top:121px; left:0 }
+  #combo.on + #fpsBadge { top:6px }
+  .driveKeys { display:none }
+}
+@media (max-width:560px) {
+  #raceModeHUD { top:58px; width:calc(100% - 136px); justify-content:space-evenly }
+  #raceModeHUD > div:not(#gateProgress) { padding:0 4px; min-width:0 }
+  #raceModeHUD #hudModeName { font-size:0 }
+  #raceModeHUD #hudModeName:after { content:"Time"; font-size:10px }
+  #bottomCenter { width:calc(100% - 16px); max-width:400px; justify-content:center; gap:8px }
+  #speedWrap { width:85px; flex-direction:column; align-items:flex-end; gap:2px }
+  #speed { font-size:28px }
+  #gearBox { min-width:34px }
+  .gauges { width:26% }
+  #rpmBar { background-size:min(23vw,96px) 100% }
+  .pedals { gap:3px }
+  .pedal { width:32px; font-size:10px }
+}
+@media (max-width:380px) {
+  #hud { --map:88px }
+  #raceModeHUD { width:calc(100% - 110px) }
+  #raceModeHUD strong,#raceModeHUD #hudRaceTimer { font-size:12px }
+  #hud small { font-size:9px }
+  .wallet { font-size:15px; gap:5px }
+  #bottomCenter { gap:5px; padding-inline:6px }
+  #speedWrap { width:67px }
+  #speed { font-size:24px }
 }

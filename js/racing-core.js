@@ -566,6 +566,7 @@ GDRacing.startMode = function (modeKey, scene, playerCar) {
   GDRacing.currentLap = 1;
   GDRacing.currentCheckpointIdx = 1;
   GDRacing.raceTime = 0;
+  GDRacing.playerPosition = 1;
   GDRacing.totalRacers = modeKey === 'time' ? 1 : 6;
 
   // Position player at starting checkpoint
@@ -716,12 +717,22 @@ GDRacing.checkNearMisses = function (car) {
 /* ---------------------------------------------------------------- UI Helpers */
 GDRacing.showRaceHUD = function () {
   const hud = document.getElementById('raceModeHUD');
-  if (hud) hud.style.display = 'block';
+  if (!hud) return;
+  const race = GDRacing;
+  const circuit = race.currentMode === 'circuit';
+  const gates = race.activeTrack.checkpoints.length - 1;
+  document.getElementById('rankBlock').hidden = race.totalRacers === 1;
+  document.getElementById('hudRankTotal').textContent = ' / ' + race.totalRacers;
+  document.getElementById('lapLabel').textContent = circuit ? 'Lap' : 'Gate';
+  document.getElementById('hudLapTotal').textContent = ' / ' + (circuit ? race.lapsTotal : gates);
+  document.getElementById('gateProgress').replaceChildren(...Array.from({length: gates}, () => document.createElement('i')));
+  hud.style.display = 'flex';
 };
 
 GDRacing.hideRaceHUD = function () {
   const hud = document.getElementById('raceModeHUD');
   if (hud) hud.style.display = 'none';
+  document.getElementById('raceCountdownBanner').style.display = 'none';
 };
 
 GDRacing.showStuntToast = function (text, type) {

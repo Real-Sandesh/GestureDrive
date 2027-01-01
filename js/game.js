@@ -1404,7 +1404,7 @@ function updateCoins(dt) {
   const on = combo.chain >= 5;
   if (hudLast.combo !== (on ? combo.mult + ':' + combo.chain : 0)) {
     hudLast.combo = on ? combo.mult + ':' + combo.chain : 0;
-    $('combo').classList.toggle('on', on); if (on) $('comboX').textContent = 'x' + combo.mult + ' ' + combo.chain;
+    $('combo').classList.toggle('on', on); if (on) $('comboX').textContent = combo.mult + '\u00d7  \u00b7  ' + combo.chain;
   }
   if (gainTimer > 0) { gainTimer -= dt; if (gainTimer <= 0) { gainSum = 0; $('coinGain').classList.remove('show'); } }
 }
@@ -1790,7 +1790,8 @@ function readInput(now) {
 
 /* ====================================================================== HUD */
 const HUD = {};
-['speed', 'gear', 'rpmBar', 'nitroFill', 'pGas', 'pBrake', 'pBoost', 'wheel', 'top', 'jumps', 'dist'].forEach(function (id) { HUD[id] = $(id); });
+['hudRaceTimer', 'hudRankNum', 'hudLapCur', 'hudCkptDist', 'district', 'nitroValue',
+ 'speed', 'gear', 'rpmBar', 'nitroFill', 'pGas', 'pBrake', 'pBoost', 'wheel', 'top', 'jumps', 'dist'].forEach(function (id) { HUD[id] = $(id); });
 const hudLast = {};
 function hudText(id, v) { if (hudLast[id] !== v) { hudLast[id] = v; HUD[id].textContent = v; } }
 function hudOn(id, on) { if (hudLast[id] !== on) { hudLast[id] = on; HUD[id].classList.toggle('on', on); } }
@@ -1805,7 +1806,9 @@ function updateHUD(input) {
   // Multi-tier Nitro Meter
   const n = window.GDRacing ? GDRacing.nitro : { meter: clamp(boost.t / 2.4, 0, 1) * 100, stage: boost.t > 0 ? 'boost' : 'none' };
   const npct = Math.round(n.meter);
-  if (hudLast.nitro !== npct) {
+  if (hudLast.nitro !== npct || hudLast.stage !== n.stage) {
+    hudLast.stage = n.stage;
+    hudText('nitroValue', npct + '%');
     hudLast.nitro = npct;
     HUD.nitroFill.style.transform = 'scaleX(' + (npct / 100) + ')';
     HUD.nitroFill.className = n.stage !== 'none' ? n.stage : '';
@@ -1825,23 +1828,32 @@ const mini = { S: 210, dpr: 1, zoom: 1 };
 const ZOOMS = [110, 180, 300];
 mini.zoom = clamp(Math.round(prefs.mapZoom == null ? 1 : prefs.mapZoom), 0, 2);
 function sizeMinimap() {
-  const cv = $('mini'), S = cv.clientWidth || 210, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cv = $('mini'), S = cv.clientWidth || 210, dpr = clamp(window.devicePixelRatio || 1, 1, 2);
   mini.S = S; mini.dpr = dpr; cv.width = cv.height = Math.round(S * dpr);
 }
-function cycleZoom() { mini.zoom = (mini.zoom + 1) % ZOOMS.length; prefs.mapZoom = mini.zoom; savePrefs(); }
+function updateMapRange() { $('btnZoom').textContent = ZOOMS[mini.zoom] + ' m'; }
+updateMapRange();
+function cycleZoom() {
+  mini.zoom = (mini.zoom + 1) % ZOOMS.length;
+  prefs.mapZoom = mini.zoom;
+  updateMapRange();
+  savePrefs();
+}
 $('btnZoom').addEventListener('click', cycleZoom); $('mini').addEventListener('click', cycleZoom);
-const DISTRICT = [{ n: 'Downtown', c: 'rgba(120,140,255,0.20)' }, { n: 'Woodland', c: 'rgba(70,200,120,0.22)' }, { n: 'Suburbs', c: 'rgba(245,190,100,0.15)' }];
+const DISTRICT = [{ n: 'Downtown', c: '#263141' }, { n: 'Woodland', c: '#203e3b' }, { n: 'Suburbs', c: '#393b41' }];
 function drawMinimap(dt) {
   const cv = $('mini'), g = cv.getContext('2d'), S = mini.S, dpr = mini.dpr;
   if (cv.width !== Math.round(S * dpr)) sizeMinimap();
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
-  const c = S / 2, ringW = Math.max(9, S * 0.058), R = c - ringW - 2, view = ZOOMS[mini.zoom], scale = R / view;
+  const c = S / 2, ringW = Math.max(12, S * 0.075), R = c - ringW - 2, view = ZOOMS[mini.zoom], scale = R / view;
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading), rx = -fz, rz = fx, H = car.heading;
   const tx = function (x, z) { const dx = x - car.x, dz = z - car.z; return [c + (dx * rx + dz * rz) * scale, c - (dx * fx + dz * fz) * scale]; };
   const t = performance.now() / 1000;
 
   g.save(); g.beginPath(); g.arc(c, c, R, 0, 6.2832); g.clip();
-  const bg = g.createRadialGradient(c, c * 0.9, R * 0.1, c, c, R); bg.addColorStop(0, '#1c2044'); bg.addColorStop(1, '#0a0b1c'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  const race = window.GDRacing;
+  const racing = race && (race.raceState === 'racing' || race.raceState === 'countdown');
+  hudText('district', DISTRICT[chunkKind(Math.floor(car.x / CHUNK), Math.floor(car.z / CHUNK))].n);
 
   // districts (deterministic per chunk, so you can read the world from the map)
   const ext = view * 1.5, k0x = Math.floor((car.x - ext) / CHUNK), k1x = Math.floor((car.x + ext) / CHUNK), k0z = Math.floor((car.z - ext) / CHUNK), k1z = Math.floor((car.z + ext) / CHUNK);
@@ -1849,15 +1861,17 @@ function drawMinimap(dt) {
     const a = tx(kx * CHUNK, kz * CHUNK), b = tx((kx + 1) * CHUNK, kz * CHUNK), d = tx((kx + 1) * CHUNK, (kz + 1) * CHUNK), e = tx(kx * CHUNK, (kz + 1) * CHUNK);
     g.fillStyle = DISTRICT[chunkKind(kx, kz)].c; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(d[0], d[1]); g.lineTo(e[0], e[1]); g.closePath(); g.fill();
   }
-  // roads: dark casing, light surface, amber centre dashes
-  const rw = ROAD_W * scale;
+  // roads: keep the road grid legible below the highlighted course
+  const rw = Math.max(4, ROAD_W * scale);
   const roads = function (w, col, dash) {
     g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath();
     for (let kx = k0x; kx <= k1x + 1; kx++) { const p = tx(kx * CHUNK, car.z - ext), q = tx(kx * CHUNK, car.z + ext); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
     for (let kz = k0z; kz <= k1z + 1; kz++) { const p = tx(car.x - ext, kz * CHUNK), q = tx(car.x + ext, kz * CHUNK); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
     g.stroke(); g.setLineDash([]);
   };
-  roads(rw + 3, '#070813'); roads(rw, '#5b628f'); roads(Math.max(1, rw * 0.08), 'rgba(255,200,61,0.75)', [5, 5]);
+  roads(rw + 2, '#101a25');
+  roads(rw, '#82909e');
+  if (rw > 9) roads(1, '#dbe3e88c', [4, 5]);
 
   // trees + buildings (buildings are drawn "extruded" so tall towers stand out)
   const lim = view * 1.12, bl = [];
@@ -1871,14 +1885,14 @@ function drawMinimap(dt) {
   bp.sort(function (a, b) { return a.cy - b.cy; });
   const ext3 = Q.mapDetail >= 2;
   for (let i = 0; i < bp.length; i++) {
-    const b = bp[i], up = ext3 ? Math.min(14, b.o.h * scale * 0.32) : 0, p = b.pts;
+    const b = bp[i], up = ext3 ? Math.min(4, b.o.h * scale * 0.15) : 0, p = b.pts;
     if (ext3 && up > 0.5) {
-      g.fillStyle = 'rgba(28,32,70,0.98)';
+      g.fillStyle = '#17202c';
       for (let k = 0; k < 4; k++) { const a = p[k], d = p[(k + 1) % 4]; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(d[0], d[1]); g.lineTo(d[0], d[1] - up); g.lineTo(a[0], a[1] - up); g.closePath(); g.fill(); }
     }
     const tall = clamp(b.o.h / 70, 0, 1);
-    g.fillStyle = 'rgb(' + Math.round(96 + tall * 70) + ',' + Math.round(108 + tall * 60) + ',' + Math.round(178 + tall * 60) + ')';
-    g.strokeStyle = 'rgba(200,215,255,0.55)'; g.lineWidth = 0.8;
+    g.fillStyle = 'rgba(133,153,176,' + (0.24 + tall * 0.32) + ')';
+    g.strokeStyle = '#c4daee38'; g.lineWidth = 0.7;
     g.beginPath(); g.moveTo(p[0][0], p[0][1] - up); for (let k = 1; k < 4; k++) g.lineTo(p[k][0], p[k][1] - up); g.closePath(); g.fill(); g.stroke();
   }
 
@@ -1899,9 +1913,11 @@ function drawMinimap(dt) {
   let nearest = null, nd = 1e9;
   activeCoins.forEach(function (cn) {
     if (!cn.mesh.visible) return;
-    const d = Math.hypot(cn.x - car.x, cn.z - car.z), p = tx(cn.x, cn.z);
+    const d = Math.hypot(cn.x - car.x, cn.z - car.z);
+    if (racing && d > 65) return;
     if (d < nd) { nd = d; nearest = cn; }
     if (d > view * 1.1) return;
+    const p = tx(cn.x, cn.z);
     if (cn.gem) { g.fillStyle = '#5fdcff'; g.beginPath(); g.moveTo(p[0], p[1] - 4); g.lineTo(p[0] + 3, p[1]); g.lineTo(p[0], p[1] + 4); g.lineTo(p[0] - 3, p[1]); g.closePath(); g.fill(); }
     else {
       if (d < 70) { g.fillStyle = 'rgba(255,200,60,' + (0.16 + 0.1 * Math.sin(t * 6 + cn.x)) + ')'; g.beginPath(); g.arc(p[0], p[1], 5.5, 0, 6.2832); g.fill(); }
@@ -1913,26 +1929,48 @@ function drawMinimap(dt) {
     const p = tx(tr.x, tr.z); if (Math.hypot(p[0] - c, p[1] - c) > R + 6) return;
     g.save(); g.translate(p[0], p[1]); g.rotate(tr.heading - H); g.fillStyle = '#ff5468'; g.fillRect(-2, -3.6, 4, 7.2); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(-1.4, -3.2, 2.8, 1.6); g.restore();
   });
-  // view cone + player
-  const cone = g.createRadialGradient(c, c, 0, c, c, R * 0.85); cone.addColorStop(0, 'rgba(255,106,43,0.42)'); cone.addColorStop(1, 'rgba(255,106,43,0)');
-  g.fillStyle = cone; g.beginPath(); g.moveTo(c, c); g.arc(c, c, R * 0.85, -Math.PI / 2 - 0.62, -Math.PI / 2 + 0.62); g.closePath(); g.fill();
-  const pulse = (t % 1.6) / 1.6; g.strokeStyle = 'rgba(255,200,61,' + (0.5 * (1 - pulse)) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(c, c, 8 + pulse * 46, 0, 6.2832); g.stroke();
-  g.fillStyle = '#ff6a2b'; g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(c, c - 9); g.lineTo(c + 6.5, c + 7); g.lineTo(c, c + 3.5); g.lineTo(c - 6.5, c + 7); g.closePath(); g.fill(); g.stroke();
-  // district chip
-  const dk = DISTRICT[chunkKind(Math.floor(car.x / CHUNK), Math.floor(car.z / CHUNK))].n;
-  g.font = '700 ' + Math.round(S * 0.055) + 'px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const tw = g.measureText(dk).width + 16, chH = S * 0.085, chY = c + R * 0.66;
-  g.fillStyle = 'rgba(8,9,22,0.72)'; g.beginPath(); if (g.roundRect) g.roundRect(c - tw / 2, chY - chH / 2, tw, chH, chH / 2); else g.rect(c - tw / 2, chY - chH / 2, tw, chH); g.fill();
-  g.fillStyle = '#fff'; g.fillText(dk, c, chY + 1);
+  // Follow the remaining gates. A marker on the rim points to off-map targets.
+  if (racing) {
+    const pts = race.activeTrack.checkpoints, idx = race.currentCheckpointIdx;
+    const target = tx(pts[idx].x, pts[idx].z);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath();
+    for (let i = idx - 1; i < pts.length; i++) {
+      const p = tx(pts[i].x, pts[i].z);
+      if (i === idx - 1) g.moveTo(...p); else g.lineTo(...p);
+    }
+    if (race.currentMode === 'circuit' && race.currentLap < race.lapsTotal) {
+      g.lineTo(...tx(pts[0].x, pts[0].z));
+    }
+    g.strokeStyle = '#103743'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = '#68eddf'; g.lineWidth = 3.5; g.stroke();
+    race.aiRacers.forEach(function (ai) {
+      const p = tx(ai.x, ai.z);
+      g.fillStyle = '#ff9870'; g.strokeStyle = '#2c1b22'; g.lineWidth = 1.4;
+      g.beginPath(); g.arc(...p, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    });
+    const dx = target[0] - c, dy = target[1] - c, distance = Math.hypot(dx, dy);
+    const k = Math.min(1, (R - 9) / Math.max(1, distance));
+    g.save(); g.translate(c + dx * k, c + dy * k);
+    g.fillStyle = '#122934'; g.strokeStyle = '#70fff0'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.rotate(Math.atan2(dy, dx)); g.fillStyle = '#fff';
+    g.beginPath(); g.moveTo(3.5, 0); g.lineTo(-2, -3); g.lineTo(-2, 3); g.fill();
+    g.restore();
+  }
+  // Heading marker
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#102234'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(c, c - 11); g.lineTo(c + 8, c + 9);
+  g.lineTo(c, c + 5); g.lineTo(c - 8, c + 9); g.closePath(); g.fill(); g.stroke();
   const vg = g.createRadialGradient(c, c, R * 0.72, c, c, R); vg.addColorStop(0, 'rgba(6,7,18,0)'); vg.addColorStop(1, 'rgba(6,7,18,0.55)'); g.fillStyle = vg; g.fillRect(0, 0, S, S);
   g.restore();
 
-  // bezel: dark ring, nitro arc, rotating compass ticks, coin pointer
-  g.lineWidth = ringW; g.strokeStyle = '#151831'; g.beginPath(); g.arc(c, c, R + ringW / 2, 0, 6.2832); g.stroke();
-  g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.22)'; g.beginPath(); g.arc(c, c, R + ringW + 0.5, 0, 6.2832); g.stroke();
-  const nf = clamp(boost.t / 2.4, 0, 1);
-  g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.arc(c, c, R + 2.5, 0, 6.2832); g.stroke();
-  if (nf > 0) { g.strokeStyle = '#4cc9ff'; g.beginPath(); g.arc(c, c, R + 2.5, -Math.PI / 2, -Math.PI / 2 + nf * 6.2832); g.stroke(); }
+  // Compass
+  g.lineWidth = ringW; g.strokeStyle = '#131e2ded';
+  g.beginPath(); g.arc(c, c, R + ringW / 2, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 1; g.strokeStyle = '#ffffff66';
+  g.beginPath(); g.arc(c, c, R + ringW, 0, Math.PI * 2); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '700 ' + Math.round(ringW * 0.85) + 'px "Barlow Semi Condensed", sans-serif';
   for (let b = 0; b < 360; b += 15) {
     const a = H - Math.PI / 2 + b * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), card = b % 90 === 0;
@@ -1941,8 +1979,7 @@ function drawMinimap(dt) {
       g.fillStyle = b === 0 ? '#ff6a2b' : 'rgba(255,255,255,0.85)'; g.fillText(['N', 'E', 'S', 'W'][b / 90], c + ca * (R + ringW / 2 + 0.5), c + sa * (R + ringW / 2 + 0.5) + 1);
     } else { g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(c + ca * r1, c + sa * r1); g.lineTo(c + ca * r2, c + sa * r2); g.stroke(); }
   }
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(c, c - R - ringW - 1); g.lineTo(c - 4, c - R - ringW - 8); g.lineTo(c + 4, c - R - ringW - 8); g.closePath(); g.fill();
-  if (nearest && nd > view * 1.05) {
+  if (!racing && nearest && nd > view * 1.05) {
     const p = tx(nearest.x, nearest.z), a = Math.atan2(p[1] - c, p[0] - c), pr = R - 7;
     g.save(); g.translate(c + Math.cos(a) * pr, c + Math.sin(a) * pr); g.rotate(a); g.fillStyle = '#ffc83d'; g.strokeStyle = '#1a0b03'; g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-2, 0); g.lineTo(-4, 5); g.closePath(); g.fill(); g.stroke(); g.restore();
@@ -2218,19 +2255,19 @@ function frame(now) {
         addCoins(reward, isWin ? 'Victory Reward' : 'Finish Reward');
       });
       if (GDRacing.raceState === 'racing' || GDRacing.raceState === 'countdown') {
-        const tr = GDRacing.activeTrack;
-        const curPt = tr && tr.checkpoints[GDRacing.currentCheckpointIdx];
-        if (curPt) {
-          const dCkpt = Math.hypot(curPt.x - car.x, curPt.z - car.z);
-          const elDist = $('hudCkptDist');
-          if (elDist) elDist.textContent = Math.round(dCkpt) + 'm';
+        const race = GDRacing, idx = race.currentCheckpointIdx;
+        const pt = race.activeTrack.checkpoints[idx];
+        hudText('hudCkptDist', Math.round(Math.hypot(pt.x - car.x, pt.z - car.z)) + ' m');
+        hudText('hudRankNum', race.playerPosition);
+        hudText('hudRaceTimer', race.formatTime(race.raceTime));
+        hudText('hudLapCur', race.currentMode === 'circuit' ? race.currentLap : idx);
+        if (hudLast.gate !== idx) {
+          hudLast.gate = idx;
+          const segments = $('gateProgress').children;
+          for (let i = 0; i < segments.length; i++) {
+            segments[i].className = i < idx - 1 ? 'passed' : i === idx - 1 ? 'next' : '';
+          }
         }
-        const elPos = $('hudRankNum');
-        if (elPos) elPos.textContent = GDRacing.playerPosition;
-        const elTimer = $('hudRaceTimer');
-        if (elTimer) elTimer.textContent = GDRacing.formatTime(GDRacing.raceTime);
-        const elLap = $('hudLapCur');
-        if (elLap) elLap.textContent = 'LAP ' + Math.min(GDRacing.lapsTotal, GDRacing.currentLap);
       }
     }
     hudAccum += dt * 1000;
@@ -2280,6 +2317,7 @@ function beginGame() {
   if (window.GDRacing) {
     const selMode = window._selectedRaceMode || 'circuit';
     GDRacing.startMode(selMode, scene, car);
+    hudLast.gate = null;
   }
 }
 
@@ -2330,6 +2368,7 @@ if ($('btnRaceRetry')) $('btnRaceRetry').addEventListener('click', function () {
   $('raceResultsModal').style.display = 'none';
   if (window.GDRacing) {
     GDRacing.startMode(window._selectedRaceMode || 'circuit', scene, car);
+    hudLast.gate = null;
   }
 });
 if ($('btnRaceGarage')) $('btnRaceGarage').addEventListener('click', function () {
